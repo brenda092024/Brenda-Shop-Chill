@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Grocery POS</title>
+<meta name="claude:search" content="A point of sale for a small grocery shop. Scan or tap items, take payment with change and a receipt, track stock, and review daily sales. Green and white register layout with product tiles and a cart. Also known as a cashier system or till.">
+<style>
+:root{--bg:#f3f5f1;--card:#fff;--ink:#17211b;--mute:#66756b;--line:#dde3da;--accent:#17734a;--on:#fff;--warn:#b4571a;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101512;--card:#19201c;--ink:#e8eee9;--mute:#95a49a;--line:#2b352f;--accent:#3cb27c;--on:#08140d;--warn:#e59a5c;--bad:#f2867f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px}button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}button.bad{color:var(--bad)}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
+header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 auto 0 0}nav{display:flex;gap:4px}nav button.on{background:var(--accent);color:var(--on);border-color:var(--accent)}
+main{padding:14px;max-width:1300px;margin:auto}.view{display:none}.view.on{display:block}
+.note{background:var(--card);border-left:4px solid var(--warn);padding:8px 12px;margin-bottom:10px;border-radius:6px}
+.sell{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}@media(max-width:820px){.sell{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chips button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.items tbody tr{cursor:pointer}.items td:first-child{white-space:normal}.items td,.items th{padding:8px 6px}.low{color:var(--warn);font-weight:700}@media(max-width:560px){.items .cat,.items th:last-child,.items td:last-child{display:none}}
+input.pct{width:80px;text-align:right;padding:5px}input.unit{width:90px;padding:5px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.cart{position:sticky;top:10px}@media(max-width:820px){.cart{position:static}}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line)}.qty{display:flex;gap:4px;align-items:center}.qty input{width:70px;text-align:center;padding:4px}.qty button{padding:4px 11px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.total{font-size:28px;font-weight:800}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns>*{flex:1}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bar input,.bar select{width:auto;flex:1 1 160px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}.stats b{display:block;font-size:22px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(420px,94vw);padding:16px}dialog::backdrop{background:#0008}
+label{display:block;margin:8px 0;color:var(--mute);font-size:13px}label input,label select{color:var(--ink);font-size:15px}
+pre{background:#fff;color:#000;padding:12px;border-radius:8px;overflow:auto;font:13px/1.35 ui-monospace,monospace}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;display:none;z-index:9;max-width:92vw}
+@media print{body>*:not(dialog){display:none}dialog button{display:none}}
+</style>
+</head>
+<body>
+<header><h1 id="storeName">Grocery POS</h1><nav id="nav"><button data-v="sell" class="on">Sell</button><button data-v="products">Products</button><button data-v="sales">Sales</button><button data-v="settings">Settings</button></nav></header>
+<main>
+<div id="banner" class="note">Connecting to your store data…</div>
+<section id="sell" class="view on"><div class="sell">
+ <div><input id="search" placeholder="Scan barcode or type item name, then Enter" autocomplete="off" aria-label="Scan or search"><div id="chips" class="chips"></div><div id="grid" class="scroll"></div></div>
+ <div class="panel cart"><b>Current sale</b><div id="lines"></div>
+  <label>Discount (amount)<input id="discount" type="number" min="0" step="0.01" inputmode="decimal"></label>
+  <div id="totals"></div>
+  <div class="btns"><button id="clear">Clear</button><button id="pay" class="pri">Pay (F2)</button></div></div>
+</div></section>
+<section id="products" class="view">
+ <div class="bar"><input id="pfind" placeholder="Find product" aria-label="Find product"><button id="add" class="pri">Add product</button><button id="import">Import CSV</button><button id="export">Export CSV</button><input type="file" id="file" accept=".csv" hidden></div>
+ <div class="scroll"><table><thead><tr><th>Item/s Name</th><th>Unit</th><th>Barcode</th><th>Category</th><th class="n">Cost</th><th class="n">Selling price</th><th class="n">Selling %</th><th class="n">Stock</th><th></th></tr></thead><tbody id="ptable"></tbody></table></div>
+</section>
+<section id="sales" class="view">
+ <div class="bar"><input type="date" id="from" aria-label="From date"><input type="date" id="to" aria-label="To date"><button id="exportSales">Export CSV</button></div>
+ <div id="stats" class="stats"></div>
+ <div class="scroll"><table><thead><tr><th>Receipt</th><th>Time</th><th>Payment</th><th class="n">Items</th><th class="n">Total</th><th></th></tr></thead><tbody id="stable"></tbody></table></div>
+ <h3>Top items</h3><div class="scroll"><table><tbody id="top"></tbody></table></div>
+</section>
+<section id="settings" class="view"><form id="sform" class="panel" style="max-width:460px">
+ <label>Store name<input name="name"></label><label>Address / contact (shown on receipt)<input name="address"></label>
+ <label>Currency<select name="currency"><option value="₱">₱ Philippine peso</option><option value="AED">AED UAE dirham</option><option value="$">$ Dollar</option><option value="€">€ Euro</option><option value="£">£ Pound</option><option value="₹">₹ Rupee</option><option value="SAR">SAR Saudi riyal</option></select></label>
+ <label>VAT / tax rate %<input name="vat" type="number" min="0" step="0.01"></label>
+ <label>Prices<select name="incl"><option value="1">already include tax</option><option value="0">tax is added at checkout</option></select></label>
+ <label>Receipt footer<input name="footer"></label><button class="pri">Save settings</button></form></section>
+</main>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<datalist id="units"><option value="pc"><option value="pcs"><option value="kg"><option value="g"><option value="L"><option value="ml"><option value="pack"><option value="box"><option value="bottle"><option value="sack"></datalist>
+<script src="msal-browser.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script>
+<script src="onedrive.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round((Number(n)+Number.EPSILON)*100)/100, num=v=>Number.isFinite(+v)?+v:0, r3=n=>Math.round(n*1000)/1000;
+const DEF={name:'My Grocery Store',address:'',currency:'₱',vat:0,incl:'1',footer:'Thank you, come again!'};
+let S={...DEF},P=[],D=[],cart=[],cat='All',store=null,dl=null,ready=false,busy=false;
+const money=n=>S.currency+' '+num(n).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const tab=(()=>{try{let t=sessionStorage.getItem('pos-tab');if(!t){t=rid();sessionStorage.setItem('pos-tab',t)}return t}catch{return rid()}})();
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3500)}
+
+/* storage: shared database when hosted, this browser otherwise */
+function localStore(){const mem={},subs={};
+ const read=c=>{try{const v=localStorage.getItem('pos:'+c);if(v)return JSON.parse(v)}catch{}return mem[c]||{}};
+ const emit=c=>(subs[c]||[]).forEach(f=>f(Object.entries(read(c)).map(([id,d])=>({...d,id}))));
+ const write=(c,o)=>{mem[c]=o;try{localStorage.setItem('pos:'+c,JSON.stringify(o))}catch{toast('This browser could not save. Data will be lost on close.')}emit(c)};
+ addEventListener('storage',e=>{if(e.key?.startsWith('pos:'))emit(e.key.slice(4))});
+ return{sub(c,f){(subs[c]=subs[c]||[]).push(f);emit(c)},async get(c,id){return read(c)[id]||null},async set(c,id,d){write(c,{...read(c),[id]:d})},async del(c,id){const o={...read(c)};delete o[id];write(c,o)}}}
+function dbStore(db){return{
+ sub(c,f){let q=db.collection(c);q=c==='days'?q.orderBy('date','desc').limit(1000):q.limit(1000);
+  q.onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id})),s.metadata.fromCache),e=>banner('Lost connection to store data ('+e.code+'). Reload the page.'))},
+ async get(c,id){const s=await db.doc(c+'/'+id).get();return s.exists?JSON.parse(JSON.stringify(s.data())):null},
+ set:(c,id,d)=>db.doc(c+'/'+id).set(d),del:(c,id)=>db.doc(c+'/'+id).delete()}}
+function banner(m){$('banner').textContent=m;$('banner').style.display=m?'block':'none'}
+let q=Promise.resolve();const serial=f=>{const p=q.then(()=>store.tx(f));q=p.catch(()=>{});return p};
+const saveErr=e=>toast(e?.status===423?'POS.xlsx is open in Excel. Close it there, then try again.':e?.status===412?'Another device is saving. Try again.':e?.status===507?'Your OneDrive is full.':'Not saved. Check your internet and try again.');
+
+/* sell screen */
+function renderSell(){
+ const cats=['All',...new Set(P.map(p=>p.category).filter(Boolean))].sort((a,b)=>a==='All'?-1:b==='All'?1:a.localeCompare(b));
+ if(!cats.includes(cat))cat='All';
+ $('chips').innerHTML=cats.map(c=>`<button data-c="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('');
+ const s=$('search').value.trim().toLowerCase();
+ const list=P.filter(p=>(cat==='All'||p.category===cat)&&(!s||p.name.toLowerCase().includes(s)||String(p.barcode||'').includes(s)));
+ $('grid').innerHTML=list.length?`<table class="items"><thead><tr><th>Item/s Name</th><th>Unit</th><th class="cat">Category</th><th class="n">Selling price</th><th class="n">Stock</th><th></th></tr></thead><tbody>${list.map(p=>`<tr data-id="${esc(p.id)}"><td>${esc(p.name)}</td><td>${esc(uo(p.unit))}</td><td class="cat">${esc(p.category)}</td><td class="n">${esc(money(p.price))}</td><td class="n ${num(p.stock)<=num(p.low)?'low':''}">${esc(r3(num(p.stock)))}</td><td><button aria-label="Add ${esc(p.name)}">Add</button></td></tr>`).join('')}</tbody></table>`
+  :(P.length?'<p>No matching item.</p>':ready?'<div class="panel">No products yet. Add yours in <b>Products</b>, or <button id="sample">load sample items</button> to try it.</div>':'')}
+function totals(){const sub=r2(cart.reduce((a,l)=>a+r2(l.price*l.qty),0)),disc=Math.min(Math.max(num($('discount').value),0),sub),net=r2(sub-disc),v=num(S.vat);
+ const tax=v?r2(S.incl==='1'?net*v/(100+v):net*v/100):0;return{sub,disc:r2(disc),tax,total:r2(S.incl==='1'?net:net+tax)}}
+const sized=u=>/^\d/.test(u), qu=(n,u)=>n+(sized(u)?' × ':' ')+u;
+function renderTotals(){const t=totals();$('totals').innerHTML=`<div class="row"><span>Subtotal</span><span>${esc(money(t.sub))}</span></div>${num(S.vat)?`<div class="row"><span>${S.incl==='1'?'Tax included':'Tax'} (${esc(num(S.vat))}%)</span><span>${esc(money(t.tax))}</span></div>`:''}<div class="row total"><span>Total</span><span>${esc(money(t.total))}</span></div>`;$('pay').disabled=!cart.length||busy}
+function renderCart(){$('lines').innerHTML=cart.map((l,i)=>`<div class="line"><span>${esc(l.name)}</span><b>${esc(money(r2(l.price*l.qty)))}</b><span class="qty"><button data-i="${i}" data-d="-1" aria-label="Less">−</button><input type="number" data-i="${i}" value="${esc(l.qty)}" min="0" step="any" aria-label="Quantity"><button data-i="${i}" data-d="1" aria-label="More">+</button> ${sized(l.unit)?'× ':''}${esc(l.unit)}</span><button class="bad" data-i="${i}" data-d="x">Remove</button></div>`).join('')||'<p style="color:var(--mute)">Scan or tap an item to start.</p>';renderTotals()}
+function addItem(p){if(busy)return;const l=cart.find(x=>x.id===p.id);if(l)l.qty=r3(l.qty+1);else cart.push({id:p.id,name:p.name,price:num(p.price),cost:num(p.cost),unit:uo(p.unit),qty:1});
+ if(num(p.stock)<(l?l.qty:1))toast(p.name+': more than recorded stock');renderCart()}
+$('search').addEventListener('input',renderSell);
+$('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const s=e.target.value.trim().toLowerCase();if(!s)return;
+ const m=P.filter(p=>p.name.toLowerCase().includes(s));const p=P.find(p=>String(p.barcode||'').toLowerCase()===s)||(m.length===1?m[0]:null);
+ if(p){addItem(p);e.target.value='';renderSell()}else{toast(m.length?'Several matches. Tap the right one.':'Item not found');e.target.select()}});
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){cat=b.dataset.c;renderSell()}};
+$('grid').onclick=e=>{if(e.target.id==='sample')return sample(e.target);const b=e.target.closest('tr[data-id]');if(b){const p=P.find(x=>x.id===b.dataset.id);if(p)addItem(p)}};
+$('lines').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const i=+b.dataset.i;if(b.dataset.d==='x')cart.splice(i,1);else{cart[i].qty=r3(cart[i].qty+ +b.dataset.d);if(cart[i].qty<=0)cart.splice(i,1)}renderCart()};
+$('lines').addEventListener('change',e=>{const i=+e.target.dataset.i,v=r3(num(e.target.value));if(busy||!cart[i])return;if(v>0)cart[i].qty=v;else cart.splice(i,1);renderCart()});
+$('discount').oninput=renderTotals;
+$('clear').onclick=()=>{if(busy)return;cart=[];$('discount').value='';renderCart()};
+
+/* dialogs */
+const dlg=$('dlg');function open(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal()}
+dlg.addEventListener('click',e=>{if(e.target.dataset.close!==undefined){dlg.close();$('search').focus()}});
+dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+
+/* payment */
+function pay(){if(!cart.length||busy||dlg.open)return;const t=totals();
+ open(`<form id="payf"><h3>Payment: ${esc(money(t.total))}</h3><label>Method<select id="method"><option>Cash</option><option>Card</option><option>E-wallet</option></select></label>
+ <div id="cashbox"><label>Cash received<input id="tender" type="number" min="0" step="0.01" inputmode="decimal"></label><div class="btns" id="quick">${[...new Set([t.total,...[20,50,100,200,500,1000].filter(x=>x>t.total).slice(0,3)])].map((x,i)=>`<button type="button" data-a="${x}">${i?esc(x):'Exact'}</button>`).join('')}</div><div class="row total"><span>Change</span><span id="change">–</span></div></div>
+ <div class="btns"><button type="button" data-close>Back</button><button class="pri" id="done">Complete sale</button></div></form>`);
+ const upd=()=>{const cash=$('method').value==='Cash',v=num($('tender').value);$('cashbox').style.display=cash?'':'none';const ok=!cash||($('tender').value!==''&&v>=t.total);$('change').textContent=cash&&ok?money(r2(v-t.total)):'–';$('done').disabled=!ok};
+ $('method').onchange=upd;$('tender').oninput=upd;$('quick').onclick=e=>{if(e.target.dataset.a){$('tender').value=e.target.dataset.a;upd()}};
+ $('payf').onsubmit=e=>{e.preventDefault();const method=$('method').value,tendered=method==='Cash'?num($('tender').value):t.total;if(tendered<t.total||busy)return;$('done').disabled=true;$('done').textContent='Saving…';finish(t,method,tendered)};upd();$('tender').focus()}
+async function putSale(sale){const date=day(sale.ts);for(let n=0;;n++){const id=date+'_'+tab+'_'+n,doc=await store.get('days',id)||{date,sales:[]};
+ if(new Blob([JSON.stringify(doc),JSON.stringify(sale)]).size>200000)continue;doc.sales.push(sale);await store.set('days',id,doc);return}}
+async function adjustStock(items,sign){for(const l of items){const p=await store.get('products',l.id);if(p){p.stock=r3(num(p.stock)+sign*l.qty);await store.set('products',l.id,p)}}}
+let pending={};
+async function finish(t,method,tendered){busy=true;const now=new Date(),two=n=>String(n).padStart(2,'0');
+ const sig=JSON.stringify([cart,t,method,tendered]);if(pending.sig!==sig)pending={sig,uid:rid()};
+ const sale={uid:pending.uid,no:day(now).slice(2).replace(/-/g,'')+'-'+two(now.getHours())+two(now.getMinutes())+two(now.getSeconds()),ts:now.getTime(),items:cart.map(l=>({...l})),sub:t.sub,disc:t.disc,tax:t.tax,total:t.total,vat:num(S.vat),incl:S.incl,method,tendered,change:r2(tendered-t.total),void:false};
+ try{await serial(async()=>{if(allSales().some(x=>x.uid===sale.uid))return;await putSale(sale);await adjustStock(sale.items,-1)})}catch(e){busy=false;dlg.close();renderTotals();saveErr(e);return}
+ cart=[];pending={};$('discount').value='';busy=false;renderCart();receipt(sale);
+}
+function receiptText(s){const W=32,row=(a,b)=>{a=String(a);b=String(b);return a.length+b.length<W?a+' '.repeat(W-a.length-b.length)+b:a+'\n'+b.padStart(W)},mid=x=>' '.repeat(Math.max(0,(W-x.length)>>1))+x,hr='-'.repeat(W);
+ return[mid(S.name),S.address&&mid(S.address),hr,'Receipt '+s.no,new Date(s.ts).toLocaleString(),s.void&&mid('*** VOID ***'),hr,...s.items.map(l=>l.name+(sized(l.unit)?' '+l.unit:'')+'\n'+row('  '+l.qty+(sized(l.unit)||!uo(l.unit)?'':' '+l.unit)+' x '+l.price.toFixed(2),r2(l.qty*l.price).toFixed(2))),hr,row('Subtotal',s.sub.toFixed(2)),s.disc&&row('Discount','-'+s.disc.toFixed(2)),s.tax&&row((s.incl==='1'?'Incl. tax ':'Tax ')+s.vat+'%',s.tax.toFixed(2)),row('TOTAL '+S.currency,s.total.toFixed(2)),row(s.method,s.tendered.toFixed(2)),row('Change',s.change.toFixed(2)),hr,S.footer&&mid(S.footer)].filter(Boolean).join('\n')}
+function receipt(s){const text=receiptText(s),hosted=!!window.claude;
+ open(`<h3>${s.void?'Voided sale':'Change: '+esc(money(s.change))}</h3><pre>${esc(text)}</pre><div class="btns">${hosted?'':'<button id="print">Print</button>'}<button id="copy">Copy</button>${dl?'<button id="savr">Save file</button>':''}<button class="pri" data-close>Done</button></div>`);
+ if($('print'))$('print').onclick=()=>print();
+ $('copy').onclick=()=>navigator.clipboard.writeText(text).then(()=>toast('Receipt copied'),()=>toast('Could not copy'));
+ if($('savr'))$('savr').onclick=()=>save('receipt-'+s.no+'.txt',text)}
+async function save(name,data){try{if(dl)await dl.save({filename:name,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click()}}catch{toast('File was not saved')}}
+$('pay').onclick=pay;addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();pay()}});
+
+/* products */
+const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&!/^-?\d+(\.\d+)?$/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\n');
+const COLS=['name','barcode','category','unit','cost','price','stock','low','pct'];
+/* turns "1.5", "1.5l" or "2 kilo" into a tidy unit; a bare number is guessed from the item */
+const UNITS=[['kg','k|kg|kgs|kl|kilo|kilos|kilogram|kilograms'],['g','g|gm|gms|gr|gram|grams'],['L','l|lt|ltr|ltrs|liter|liters|litre|litres'],['ml','ml|mls'],['pc','pc|piece'],['pcs','pcs|pieces'],['pack','p|pk|pck|pack|packs'],['box','bx|box|boxes'],['bottle','btl|bot|bottle|bottles'],['sack','sk|sack|sacks'],['can','can|cans'],['dozen','dz|doz|dozen']];
+const unitName=w=>UNITS.find(([,a])=>a.split('|').includes(w.toLowerCase()))?.[0];
+function guessUnit(n,name,cat){const t=(name+' '+cat).toLowerCase();
+ for(const m of name.matchAll(/(\d*\.?\d+)\s*([a-z]+)/gi))if(+m[1]===n&&unitName(m[2]))return unitName(m[2]);
+ const has=r=>new RegExp('\\b('+r+')','i').test(t);
+ if(has('liquid|dishwashing|shampoo|conditioner'))return n>=20?'ml':'L';
+ if(has('soap|detergent'))return Number.isInteger(n)||n>=20?'g':'kg';
+ if(has('pack|sachet|biscuit|cracker|noodle|candy|diaper|napkin'))return n>=20?'g':'pack';
+ if(has('sardine|tuna|corned|canned'))return n>=20?'g':'can';
+ if(has('drink|soda|juice|water|milk|oil|vinegar|soy sauce|beer|wine|liquor|beverage'))return n>=50?'ml':'L';
+ if(has('rice|sugar|salt|flour|meat|pork|beef|chicken|fish|onion|garlic|tomato|potato|vegetable|fruit|banana|corn|feeds'))return n>=50?'g':'kg';
+ return !Number.isInteger(n)?'kg':n===1?'pc':'pcs'}
+function smartUnit(v,name,cat){v=String(v??'').trim().replace(/(\d),(\d)/g,'$1.$2');if(!v)return'';if(v.toLowerCase()==='pc')return'1 pc';
+ if(/^\d*\.?\d+$/.test(v))return +v+' '+guessUnit(+v,name,cat);
+ const m=v.match(/^(\d*\.?\d+)?\s*([a-z]+)$/i),u=m&&unitName(m[2]);return(u?(m[1]?+m[1]+' ':'')+u:v).slice(0,20)}
+const uo=u=>u&&u!=='pc'?u:'';
+const auto=p=>num(p.pct)>0&&num(p.cost)>0, priceOf=(c,pc)=>r2(num(c)*(1+num(pc)/100));
+function renderProducts(){const s=$('pfind').value.toLowerCase();$('ptable').innerHTML=P.filter(p=>(p.name+' '+p.barcode+' '+p.category).toLowerCase().includes(s)).map(p=>`<tr><td>${esc(p.name)}</td><td><input class="unit" list="units" maxlength="20" data-unit="${esc(p.id)}" value="${esc(uo(p.unit))}" aria-label="Unit for ${esc(p.name)}"></td><td>${esc(p.barcode)}</td><td>${esc(p.category)}</td><td class="n">${esc(money(p.cost))}</td><td class="n">${auto(p)?esc(money(p.price)):`<input class="pct" type="number" step="0.01" min="0" inputmode="decimal" data-price="${esc(p.id)}" value="${esc(num(p.price))}" aria-label="Selling price for ${esc(p.name)}">`}</td><td class="n">${num(p.cost)>0?`<input class="pct" type="number" step="0.01" min="0" inputmode="decimal" data-pct="${esc(p.id)}" value="${num(p.pct)>0?esc(num(p.pct)):''}" aria-label="Selling percent for ${esc(p.name)}"> %`:'<span title="Enter a cost price first">–</span>'}</td><td class="n ${num(p.stock)<=num(p.low)?'low':''}">${esc(r3(num(p.stock)))}</td><td><button data-id="${esc(p.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="9">No products.</td></tr>'}
+$('pfind').oninput=renderProducts;
+$('ptable').addEventListener('change',async e=>{const uid=e.target.dataset.unit;if(uid){const v=e.target.value;let u;try{await serial(async()=>{const o=await store.get('products',uid);if(!o)return;u=o.unit=smartUnit(v,o.name,o.category||'');delete o.id;await store.set('products',uid,o)});e.target.value=u;toast(u?'Unit set to '+u+'. Type it again if that is wrong.':'Unit cleared')}catch(x){saveErr(x)}return}
+ const pid=e.target.dataset.pct,id=pid||e.target.dataset.price;if(!id)return;const v=e.target.value;
+ if((!pid&&v==='')||num(v)<0){toast('Enter a number of 0 or more');return renderProducts()}
+ try{await serial(async()=>{const o=await store.get('products',id);if(!o)return;if(pid){o.pct=num(v);if(auto(o))o.price=priceOf(o.cost,o.pct)}else{o.price=r2(num(v));o.pct=0}delete o.id;await store.set('products',id,o)});toast('Product updated')}catch(x){saveErr(x)}});
+function edit(p){if(!ready)return toast('Still loading your data');const n=!p;p=p||{name:'',barcode:'',category:'',unit:'',cost:'',price:'',stock:'',low:5};
+ const f=(k,l,a='')=>`<label>${l}<input name="${k}" value="${esc(p[k])}" ${a}></label>`,d='type="number" step="0.001" inputmode="decimal"';
+ open(`<form id="pf"><h3>${n?'Add':'Edit'} product</h3>${f('name','Item/s Name','required')}${f('barcode','Barcode (click here and scan)')}${f('category','Category')}<label>Unit (for example 1.5 L, 2 kg, 5 pcs)<input name="unit" list="units" maxlength="20" value="${esc(uo(p.unit))}"></label>${f('cost','Cost price',d+' min="0"')}${f('price','Selling price',d+' min="0" required')}<label>Selling % (added on top of cost)<input id="pct" type="number" step="0.01" min="0" inputmode="decimal" value="${num(p.pct)>0?esc(num(p.pct)):''}" placeholder="Blank or 0 = type the price yourself"></label>${f('stock','Stock on hand',d)}${f('low','Warn when stock is at or below',d)}<div class="btns">${n?'':'<button type="button" class="bad" id="del">Delete</button>'}<button type="button" data-close>Cancel</button><button class="pri">Save</button></div></form>`);
+ const F=$('pf').elements,pc=$('pct'),apply=()=>{const on=num(pc.value)>0&&num(F.cost.value)>0;F.price.readOnly=on;F.price.style.opacity=on?.6:1;if(on)F.price.value=priceOf(F.cost.value,pc.value)};
+ pc.oninput=F.cost.oninput=apply;apply();
+ F.unit.onchange=()=>F.unit.value=smartUnit(F.unit.value,F.name.value,F.category.value);
+ $('pf').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));['cost','price','stock','low'].forEach(k=>o[k]=num(o[k]));o.pct=Math.max(num($('pct').value),0);if(auto(o))o.price=priceOf(o.cost,o.pct);o.name=o.name.trim();o.category=o.category.trim();o.unit=smartUnit(o.unit,o.name,o.category);o.barcode=o.barcode.trim();o.category=o.category.trim();
+  if(!o.name)return toast('Enter a name');if(o.barcode&&P.some(x=>x.id!==p.id&&x.barcode===o.barcode))return toast('Another product already uses that barcode');
+  dlg.close();try{await serial(()=>store.set('products',p.id||rid(),o));toast('Product saved')}catch(x){saveErr(x)}};
+ if($('del'))$('del').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to delete';return}dlg.close();serial(()=>store.del('products',p.id)).catch(saveErr)}}
+$('add').onclick=()=>edit();$('ptable').onclick=e=>{const id=e.target.dataset.id;if(id)edit(P.find(p=>p.id===id))};
+$('export').onclick=()=>save('products.csv',csv([COLS,...P.map(p=>COLS.map(k=>p[k]))]));
+function parseCSV(t){const rows=[];let r=[],c='',qt=false;for(let i=0;i<t.length;i++){const h=t[i];if(qt){if(h==='"'){if(t[i+1]==='"'){c+='"';i++}else qt=false}else c+=h}else if(h==='"')qt=true;else if(h===','){r.push(c);c=''}else if(h==='\n'){r.push(c);rows.push(r);r=[];c=''}else if(h!=='\r')c+=h}if(c||r.length){r.push(c);rows.push(r)}return rows}
+$('import').onclick=()=>ready?$('file').click():toast('Still loading your data');
+$('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;const rows=parseCSV((await file.text()).replace(/^\ufeff/,'')),h=(rows.shift()||[]).map(x=>x.trim().toLowerCase());
+ if(!h.includes('name')||!h.includes('price'))return toast('The CSV needs at least "name" and "price" columns');let n=0,skip=0;toast('Importing…');
+ try{await serial(async()=>{n=0;skip=0;const seen=P.map(p=>({...p}));for(const r of rows){const g=k=>(r[h.indexOf(k)]??'').trim();const name=g('name');if(!name){continue}
+   const bc=g('barcode'),old=seen.find(p=>bc?p.barcode===bc:p.name.toLowerCase()===name.toLowerCase()),o={...(old||{unit:'',low:5,stock:0,cost:0,barcode:'',category:''})};
+   let bad=false;COLS.forEach(k=>{if(!h.includes(k)||g(k)==='')return;if(['cost','price','stock','low','pct'].includes(k)){const v=Number(g(k).replace(/,/g,''));if(Number.isFinite(v))o[k]=v;else bad=true}else o[k]=g(k)});
+   if(h.includes('price')&&g('price')!==''&&!(h.includes('pct')&&g('pct')!==''))o.pct=0;if(auto(o))o.price=priceOf(o.cost,o.pct);if(bad||!Number.isFinite(o.price)){skip++;continue}o.unit=smartUnit(uo(o.unit),o.name,o.category||'');const id=old?old.id:rid();delete o.id;await store.set('products',id,o);if(old)Object.assign(old,o);else seen.push({...o,id});n++}});
+  toast(n+' products imported'+(skip?', '+skip+' skipped (check prices and numbers)':''))}catch(x){saveErr(x)}};
+async function sample(btn){btn.disabled=true;const rows=[['Rice (sample)','1001','Staples','',44,52,100,10],['Eggs (sample)','1002','Fresh','',7,9,180,30],['Sardines can (sample)','1003','Canned','',19,24,60,12],['Instant noodles (sample)','1004','Staples','',11,15,90,20],['Soft drink 1.5L (sample)','1005','Drinks','',62,75,24,6],['Cooking oil 1L (sample)','1006','Staples','',95,115,20,5],['Onions (sample)','1007','Fresh','',90,130,15,3],['Bath soap (sample)','1008','Household','',28,36,4,5]];
+ try{await serial(async()=>{for(const r of rows){const o=Object.fromEntries(COLS.map((k,i)=>[k,r[i]??0]));await store.set('products','sample-'+o.barcode,o)}})}catch(e){saveErr(e)}}
+
+/* sales */
+const allSales=()=>D.flatMap(d=>(d.sales||[]).map(s=>({...s,doc:d.id}))).sort((a,b)=>b.ts-a.ts);
+const inRange=()=>{const a=$('from').value,b=$('to').value;return allSales().filter(s=>(!a||day(s.ts)>=a)&&(!b||day(s.ts)<=b))};
+function renderSales(){const list=inRange(),ok=list.filter(s=>!s.void),sum=f=>r2(ok.reduce((a,s)=>a+f(s),0));
+ const revenue=sum(s=>s.total),profit=sum(s=>s.sub-s.disc-(s.incl==='1'?s.tax:0)-s.items.reduce((a,l)=>a+l.cost*l.qty,0));
+ $('stats').innerHTML=[['Sales',money(revenue)],['Transactions',ok.length],['Gross profit (est.)',money(profit)],['Cash',money(sum(s=>s.method==='Cash'?s.total:0))],['Card + e-wallet',money(sum(s=>s.method!=='Cash'?s.total:0))]].map(([a,b])=>`<div class="panel">${a}<b>${esc(b)}</b></div>`).join('');
+ $('stable').innerHTML=list.slice(0,300).map(s=>`<tr style="${s.void?'text-decoration:line-through;opacity:.6':''}"><td>${esc(s.no)}</td><td>${esc(new Date(s.ts).toLocaleString())}</td><td>${esc(s.method)}</td><td class="n">${s.items.length}</td><td class="n">${esc(money(s.total))}</td><td><button data-u="${esc(s.uid)}" data-a="view">Receipt</button> ${s.void?'':`<button class="bad" data-u="${esc(s.uid)}" data-a="void">Void</button>`}</td></tr>`).join('')||'<tr><td colspan="6">No sales in these dates.</td></tr>';
+ const m={};ok.forEach(s=>s.items.forEach(l=>{const x=m[l.id]||(m[l.id]={name:l.name,unit:l.unit,q:0,v:0});x.q+=l.qty;x.v+=l.qty*l.price}));
+ $('top').innerHTML=Object.values(m).sort((a,b)=>b.v-a.v).slice(0,10).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${esc(qu(r3(x.q),x.unit))}</td><td class="n">${esc(money(x.v))}</td></tr>`).join('')||'<tr><td>Nothing sold yet.</td></tr>'}
+$('from').value=$('to').value=day(Date.now());$('from').onchange=$('to').onchange=renderSales;
+$('stable').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=allSales().find(x=>x.uid===b.dataset.u);if(!s)return;if(b.dataset.a==='view')return receipt(s);
+ if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirm void';return}b.disabled=true;
+ serial(async()=>{const d=await store.get('days',s.doc),x=d?.sales.find(y=>y.uid===s.uid);if(!x||x.void)return;x.void=true;await store.set('days',s.doc,d);await adjustStock(x.items,1)}).then(()=>toast('Sale voided, stock returned'),saveErr)};
+$('exportSales').onclick=()=>save('sales.csv',csv([['receipt','date','time','item','qty','unit','price','line_total','sale_discount','sale_total','payment','voided'],...inRange().flatMap(s=>s.items.map((l,i)=>[s.no,day(s.ts),new Date(s.ts).toLocaleTimeString(),l.name,l.qty,l.unit,l.price,r2(l.qty*l.price),i?'':s.disc,i?'':s.total,s.method,s.void?'yes':'']))]));
+
+/* settings and navigation */
+function fill(){$('storeName').textContent=S.name;const f=$('sform');if(!f.contains(document.activeElement))for(const k in DEF)f.elements[k].value=S[k]}
+$('sform').onsubmit=async e=>{e.preventDefault();if(!ready)return toast('Still loading your data');const o=Object.fromEntries(new FormData(e.target));o.vat=Math.max(num(o.vat),0);try{await serial(()=>store.set('settings','store',o));document.activeElement.blur();toast('Settings saved')}catch(x){saveErr(x)}};
+$('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));if(v==='sell')$('search').focus()};
+const all=()=>{fill();renderSell();renderCart();renderProducts();renderSales()};
+/* keep the cart if the page has to reload to sign in again */
+addEventListener('pagehide',()=>{try{sessionStorage.setItem('pos-cart',JSON.stringify({cart,discount:$('discount').value}))}catch{}});
+try{const d=JSON.parse(sessionStorage.getItem('pos-cart'));if(d?.cart){cart=d.cart;$('discount').value=d.discount||''}}catch{}
+function action(msg,label,fn){banner(msg);const b=document.createElement('button');b.textContent=label;b.className='pri';b.style.marginLeft='8px';b.onclick=fn;$('banner').append(b)}
+async function start(){all();
+ if(!window.XLSX||!window.msal)return banner('A needed file did not load. Check your internet and reload.');
+ if(!window.POS_CLIENT_ID)return banner('Setup needed: paste your Application (client) ID into config.js.');
+ const scopes=['Files.ReadWrite'];
+ const app=new msal.PublicClientApplication({auth:{clientId:window.POS_CLIENT_ID,authority:'https://login.microsoftonline.com/common',redirectUri:location.origin+location.pathname.replace(/index\.html$/,'')},cache:{cacheLocation:'localStorage'}});
+ let account;
+ try{await app.initialize();const res=await app.handleRedirectPromise();account=res?.account||app.getAllAccounts()[0]}catch(e){return action('Sign-in failed: '+(e.errorCode||e.message),'Try again',()=>location.reload())}
+ if(!account)return action('Sign in to the OneDrive that holds your store data.','Sign in',()=>app.loginRedirect({scopes,prompt:'select_account'}));
+ const token=async()=>{try{return(await app.acquireTokenSilent({scopes,account})).accessToken}catch(e){
+  if(e instanceof msal.InteractionRequiredAuthError||e.errorCode==='monitor_window_timeout'){action('Please sign in again.','Sign in',()=>app.acquireTokenRedirect({scopes,account}))}throw e}};
+ store=excelStore(token);
+ store.sub('settings',l=>{S={...DEF,...l.find(x=>x.id==='store')};all()});
+ store.sub('products',l=>{P=l.sort((a,b)=>a.name.localeCompare(b.name));renderSell();if(!document.activeElement?.closest('#ptable'))renderProducts()});
+ store.sub('days',l=>{D=l;renderSales()});
+ banner('Opening POS.xlsx from your OneDrive…');
+ const refresh=()=>{if(document.hidden||busy)return;q=q.then(()=>store.load()).then(()=>{if(!ready){ready=true;renderSell()}banner('')},e=>{if(e.errorCode)return;banner(e.status?'OneDrive error '+e.status+'. Trying again…':e.message.startsWith('POS.xlsx')?e.message:'No connection to OneDrive. Sales cannot be saved until it returns.')})};
+ refresh();setInterval(refresh,8000);addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);$('search').focus()}
+start();
+</script>
+</body>
+</html>
