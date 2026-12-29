@@ -47,7 +47,7 @@ body.cashier .admin,body.cashier [data-v=settings],body.cashier [data-v=history]
 dialog.receipt{width:min(330px,94vw)}dialog.receipt pre{margin:0;padding:6px 0;font-size:12px;width:max-content;max-width:100%;margin-inline:auto}
 .paper{background:#fff;color:#000;border-radius:8px;padding:10px;text-align:center}.paper pre{text-align:left}.paper b{display:block;font-size:17px}.paper small{display:block;white-space:pre-line}
 .change{text-align:center;font-size:24px;font-weight:800;margin-top:10px}
-body.hasbg{background-size:cover;background-position:center;background-attachment:fixed}body.hasbg h3,body.hasbg .bar button{background-color:var(--card)}body.hasbg h3{padding:6px 10px;border-radius:8px}body.hasbg .bar button.pri{background-color:var(--accent)}
+body.hasbg::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--bgpic) center/var(--bgfit) no-repeat}body.hasbg h3,body.hasbg .bar button{background-color:var(--card)}body.hasbg h3{padding:6px 10px;border-radius:8px}body.hasbg .bar button.pri{background-color:var(--accent)}
 .sline{display:grid;grid-template-columns:minmax(0,1fr) 64px 76px 76px auto;gap:4px;margin-bottom:4px}.sline input{padding:6px}
 dialog.wide{width:min(620px,96vw)}
 #chat{min-height:220px;max-height:55vh;overflow:auto;margin-bottom:10px}#chat p{white-space:pre-line;padding:8px 12px;border-radius:10px;margin:6px 0;background:var(--bg);width:fit-content;max-width:90%}#chat p.you{margin-left:auto;background:var(--accent);color:var(--on)}
@@ -57,6 +57,8 @@ dialog.wide{width:min(620px,96vw)}
 .bars{display:flex;align-items:flex-end;gap:3px;height:170px;margin-top:8px}.bars>div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:10px;color:var(--mute)}.bars i{display:block;background:var(--accent);border-radius:4px 4px 0 0}.bars span{white-space:nowrap}.bars em{font-style:normal;color:var(--ink)}
 .pie{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:8px}.pie>i{width:150px;height:150px;border-radius:50%;flex:none}.pie p{margin:3px 0}.pie b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px}
 #dashboard table{width:100%;min-width:0}#dashboard td,#dashboard th{padding:5px 4px}tr.out{opacity:.55}
+ .paper pre{width:32ch;max-width:100%;margin:0 auto;white-space:pre-wrap;overflow:visible}
+#stable input,#stable select{padding:5px;width:auto}#stable input[type=date]{width:138px}#stable input[type=time]{width:112px}#stable select{width:100px}#stable .il{display:flex;gap:4px;margin:2px 0;align-items:center}#stable .il input:first-child{width:170px}#stable .il input[type=number]{width:72px;text-align:right}#stable .tot{width:92px;text-align:right}#stable td{vertical-align:top;padding:6px 4px}
 </style>
 </head>
 <body>
@@ -81,7 +83,7 @@ dialog.wide{width:min(620px,96vw)}
  <div class="bar"><select id="period" aria-label="Report"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="year">Yearly</option><option value="all">Overall</option></select><input type="date" id="anchor" aria-label="Date in the period"><button id="addSale" class="pri admin">Add sales entry</button><button id="exportSales">Export CSV</button></div>
  <h3 id="rtitle"></h3>
  <div id="stats" class="stats"></div>
- <div class="scroll"><table><thead><tr><th>Receipt</th><th>Time</th><th class="cash">Cashier</th><th>Status</th><th>Payment</th><th class="n">Items</th><th class="n">Total</th><th></th></tr></thead><tbody id="stable"></tbody></table></div>
+ <div class="scroll"><table><thead><tr><th>Receipt</th><th>Date</th><th>Time</th><th class="cash">Cashier</th><th>Status</th><th>Payment</th><th>Item/s (name, quantity, price)</th><th class="n">Total</th><th></th></tr></thead><tbody id="stable"></tbody></table></div>
  <h3 id="sumtitle"></h3><div class="scroll"><table><thead><tr><th>Period</th><th class="n">Transactions</th><th class="n">Sales</th><th class="n">Profit (est.)</th></tr></thead><tbody id="summary"></tbody></table></div>
 </section>
 <section id="settings" class="view"><form id="sform" class="panel" style="max-width:460px">
@@ -95,6 +97,7 @@ TIN ..."></textarea></label><label>Receipt footer<input name="footer"></label><b
  <label>Background color<input type="color" id="bg"></label><label>Button color<input type="color" id="accent"></label>
  <label>Store logo or brand image<input type="file" id="logofile" accept="image/*"></label>
  <label>Background picture<input type="file" id="bgfile" accept="image/*"></label>
+ <label>Picture fit<select id="bgfit"><option value="contain">Show the whole picture</option><option value="cover">Fill the screen (edges may be cut)</option></select></label>
  <div class="btns"><button id="nologo">Remove logo</button><button id="nobgimg">Remove picture</button><button id="nocolor">Default colors</button></div></div>
 <div class="panel" style="max-width:460px;margin-top:12px"><b>Users</b><p id="userinfo"></p><div id="userlist"></div>
  <form id="userform"><label>Username<input id="uname" autocomplete="off" maxlength="30"></label><label id="rolebox">Role<select id="urole"><option value="cashier">Cashier</option><option value="admin">Admin</option></select></label>
@@ -119,7 +122,13 @@ TIN ..."></textarea></label><label>Receipt footer<input name="footer"></label><b
  <div class="bar"><select id="within" aria-label="Days ahead"><option value="7">Within 7 days</option><option value="30" selected>Within 30 days</option><option value="60">Within 60 days</option><option value="90">Within 90 days</option><option value="36500">All with a date</option></select><button id="exportExp">Export CSV</button></div>
  <div class="scroll"><table><thead><tr><th>Barcode</th><th>Item/s Name</th><th>Unit</th><th class="n">Stock</th><th>Expiration</th><th>Days left</th></tr></thead><tbody id="expiring"></tbody></table></div>
 </section>
-<section id="assistant" class="view"><div class="panel" style="max-width:640px"><b>Ask about your store</b>
+<datalist id="snames"></datalist>
+<section id="assistant" class="view"><div class="panel" style="max-width:640px;margin-bottom:12px"><b>Ask Claude anything (free Claude account)</b>
+ <textarea id="cq" rows="3" style="width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0" placeholder="Type any question"></textarea>
+ <label><input type="checkbox" id="cdata" style="width:auto"> Add my product names, selling prices and stock to the question</label>
+ <div class="btns"><button id="askclaude" class="pri">Ask Claude</button></div>
+ <p style="color:var(--mute)">Your question is copied and Claude opens in a new tab. Sign in, paste, and send.</p></div>
+ <div class="panel" style="max-width:640px"><b>Quick store answers (works inside the POS)</b>
  <div id="chat"></div><div class="chips" id="asks"></div><form id="askform" style="display:flex;gap:8px"><input id="ask" placeholder="e.g. price of rice, low stock, sales today" autocomplete="off"><button class="pri">Ask</button></form></div></section>
 <section id="history" class="view">
  <h3>Activity history</h3><div class="bar"><select id="huser" aria-label="User"></select><button id="exportLog">Export CSV</button></div><div class="scroll"><table><thead><tr><th>Date and time</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody id="logrows"></tbody></table></div>
@@ -132,12 +141,12 @@ TIN ..."></textarea></label><label>Receipt footer<input name="footer"></label><b
 <script src="msal-browser.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js"></script>
-<script src="onedrive.js?v=3"></script>
+<script src="onedrive.js?v=4"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round((Number(n)+Number.EPSILON)*100)/100, num=v=>Number.isFinite(+v)?+v:0, r3=n=>Math.round(n*1000)/1000;
-const DEF={bgimg:'',permit:'',bg:'',accent:'',logo:'',pass:'',name:'My Grocery Store',address:'',currency:'₱',vat:0,incl:'1',footer:'Thank you, come again!'};
+const DEF={bgimg:'',bgfit:'contain',permit:'',bg:'',accent:'',logo:'',pass:'',name:'My Grocery Store',address:'',currency:'₱',vat:0,incl:'1',footer:'Thank you, come again!'};
 let U=[],L=[],me=null,S={...DEF},P=[],D=[],cart=[],cat='All',store=null,dl=null,ready=false,busy=false;
 const money=n=>S.currency+' '+num(n).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
 const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
@@ -218,8 +227,8 @@ async function finish(t,method,tendered){busy=true;const now=new Date(),two=n=>S
  try{await serial(async()=>{if(allSales().some(x=>x.uid===sale.uid))return;await putSale(sale);await adjustStock(sale.items,-1);await logIt('Sale',sale.no+' '+money(sale.total))})}catch(e){busy=false;dlg.close();renderTotals();saveErr(e);return}
  cart=[];pending={};$('discount').value='';busy=false;renderCart();receipt(sale);
 }
-function receiptText(s,head=true){const W=32,row=(a,b)=>{a=String(a);b=String(b);return a.length+b.length<W?a+' '.repeat(W-a.length-b.length)+b:a+'\n'+b.padStart(W)},mid=x=>' '.repeat(Math.max(0,(W-x.length)>>1))+x,hr='-'.repeat(W);
- return[head&&mid(S.name),head&&S.address&&mid(S.address),head&&hr,'Receipt '+s.no,new Date(s.ts).toLocaleString(),...String(S.permit||'').split('\n').map(x=>x.trim()).filter(Boolean),s.cashier&&'Served by '+s.cashier,s.void&&mid('*** VOID ***'),s.hold&&mid('*** ON HOLD ***'),hr,...s.items.map(l=>l.name+(sized(l.unit)?' '+l.unit:'')+'\n'+row('  '+l.qty+(sized(l.unit)||!uo(l.unit)?'':' '+l.unit)+' x '+l.price.toFixed(2),r2(l.qty*l.price).toFixed(2))),hr,row('Subtotal',s.sub.toFixed(2)),s.disc&&row('Discount','-'+s.disc.toFixed(2)),s.tax&&row('VAT '+s.vat+'%'+(s.incl==='1'?' (included)':''),s.tax.toFixed(2)),row('TOTAL '+S.currency,s.total.toFixed(2)),row(s.method,s.tendered.toFixed(2)),row('Change',s.change.toFixed(2)),hr,S.footer&&mid(S.footer)].filter(Boolean).join('\n')}
+function receiptText(s,head=true){const W=32,row=(a,b)=>{a=String(a);b=String(b);return a.length+b.length<W?a+' '.repeat(W-a.length-b.length)+b:a+'\n'+b.padStart(W)},mid=x=>' '.repeat(Math.max(0,(W-x.length)>>1))+x,hr='-'.repeat(W),wrap=t=>String(t).split('\n').flatMap(p=>{const out=[];let cur='';p.trim().split(/\s+/).forEach(w=>{while(w.length>W){if(cur){out.push(cur);cur=''}out.push(w.slice(0,W));w=w.slice(W)}if(cur&&(cur+' '+w).length>W){out.push(cur);cur=w}else cur=cur?cur+' '+w:w});if(cur)out.push(cur);return out}),mids=t=>wrap(t).map(mid).join('\n');
+ return[head&&mids(S.name),head&&S.address&&mids(S.address),head&&hr,'Receipt '+s.no,new Date(s.ts).toLocaleString(),...wrap(S.permit||''),...wrap(s.cashier?'Served by '+s.cashier:''),s.void&&mid('*** VOID ***'),s.hold&&mid('*** ON HOLD ***'),hr,...s.items.map(l=>wrap(l.name+(sized(l.unit)?' '+l.unit:'')).join('\n')+'\n'+row('  '+l.qty+(sized(l.unit)||!uo(l.unit)?'':' '+l.unit)+' x '+l.price.toFixed(2),r2(l.qty*l.price).toFixed(2))),hr,row('Subtotal',s.sub.toFixed(2)),s.disc>0&&row('Discount','-'+s.disc.toFixed(2)),s.disc<0&&row('Adjustment','+'+(-s.disc).toFixed(2)),s.tax&&row('VAT '+s.vat+'%'+(s.incl==='1'?' (included)':''),s.tax.toFixed(2)),row('TOTAL '+S.currency,s.total.toFixed(2)),row(s.method,s.tendered.toFixed(2)),row('Change',s.change.toFixed(2)),hr,S.footer&&mids(S.footer)].filter(Boolean).join('\n')}
 const isPic=v=>String(v).startsWith('data:image/');
 function receipt(s){const text=receiptText(s);
  open(`<div class="paper">${isPic(S.logo)?`<img id="rlogo" alt="" src="${esc(S.logo)}">`:''}<b>${esc(S.name)}</b><small>${esc(S.address)}</small><pre>${esc(receiptText(s,false))}</pre></div><div class="change">${s.void?'Voided sale':'Change: '+esc(money(s.change))}</div><div class="btns"><button id="print">Print</button><button id="share">Share</button><button class="pri" data-close>Close/Done</button></div>`);
@@ -323,11 +332,45 @@ const plabel=(k,p)=>p==='all'?'Overall':p==='week'?'Week of '+k:k;
 const anchorTs=()=>new Date(($('anchor').value||day(Date.now()))+'T12:00').getTime();
 const inRange=()=>{const p=$('period').value,k=pkey(anchorTs(),p);return allSales().filter(s=>pkey(s.ts,p)===k)};
 const saleProfit=s=>s.sub-s.disc-(s.incl==='1'?s.tax:0)-s.items.reduce((a,l)=>a+l.cost*l.qty,0);
+const hhmm=ts=>new Date(ts).toTimeString().slice(0,5);
+function drawSales(list){const t=$('stable'),a=t.contains(document.activeElement)?document.activeElement:null;
+ if(a&&a.tagName==='INPUT'&&a.value!==a.defaultValue)return; /* do not wipe what is being typed */
+ const key=a?.dataset.k,adm=isAdmin();$('snames').innerHTML=P.map(p=>`<option value="${esc(p.name)}">`).join('');
+ t.innerHTML=list.slice(0,500).map(s=>{const at=(f,n='')=>`data-u="${esc(s.uid)}" data-f="${f}" data-n="${n}" data-k="${esc(s.uid)}|${f}|${n}"`,
+  btn=(x,l,c='')=>`<button class="${c}" data-u="${esc(s.uid)}" data-a="${x}">${l}</button> `,status=s.void?'void':s.hold?'hold':'sold',label={sold:s.manual?'Sold (encoded)':'Sold',hold:'On hold',void:'Void'};
+  const date=adm?`<input type="date" ${at('date')} value="${day(s.ts)}" aria-label="Date">`:esc(new Date(s.ts).toLocaleDateString()),
+   time=adm?`<input type="time" ${at('time')} value="${hhmm(s.ts)}" aria-label="Time">`:esc(new Date(s.ts).toLocaleTimeString()),
+   st=adm?`<select ${at('status')} aria-label="Status">${Object.entries(label).map(([v,l])=>`<option value="${v}" ${v===status?'selected':''}>${l}</option>`).join('')}</select>`:label[status],
+   pay=adm?`<select ${at('method')} aria-label="Payment">${['Cash','Card','E-wallet'].map(m=>`<option ${s.method===m?'selected':''}>${m}</option>`).join('')}</select>`:esc(s.method),
+   items=s.items.map((l,n)=>adm?`<div class="il"><input list="snames" ${at('name',n)} value="${esc(l.name)}" aria-label="Item"><input type="number" step="any" min="0" ${at('qty',n)} value="${l.qty}" aria-label="Quantity"><input type="number" step="any" min="0" ${at('price',n)} value="${l.price}" aria-label="Price"></div>`:`<div>${esc(l.name)} × ${esc(l.qty)}</div>`).join(''),
+   total=adm?`<input type="number" step="any" min="0" class="tot" ${at('total')} value="${s.total}" aria-label="Total">`:esc(money(s.total));
+  return `<tr style="${s.void?'opacity:.55':s.hold?'opacity:.7':''}"><td>${esc(s.no)}</td><td>${date}</td><td>${time}</td><td class="cash">${esc(s.cashier)}</td><td>${st}</td><td>${pay}</td><td>${items}</td><td class="n">${total}</td><td>${btn('view','Receipt')}<span class="admin">${btn('edit','Edit')}${btn('delete','Delete','bad')}</span></td></tr>`}).join('')||'<tr><td colspan="9">No sales in this period.</td></tr>';
+ if(key)[...t.querySelectorAll('[data-k]')].find(e=>e.dataset.k===key)?.focus()}
+/* work out tax, total and change again after a sale is changed */
+function settle(x){const v=num(x.vat),inc=x.incl==='1';x.tax=v?r2(inc?x.total*v/(100+v):x.total-x.total/(1+v/100)):0;x.tendered=x.method==='Cash'?Math.max(num(x.tendered),x.total):x.total;x.change=r2(x.tendered-x.total);return x}
+function fromItems(x){const v=num(x.vat);x.sub=r2(x.items.reduce((a,l)=>a+r2(l.price*l.qty),0));x.disc=r2(Math.min(num(x.disc),x.sub));const net=r2(x.sub-x.disc);x.total=r2(x.incl==='1'?net:net*(1+v/100));return settle(x)}
+function cellEdit(el){const {u,f}=el.dataset,n=+el.dataset.n,s=allSales().find(x=>x.uid===u);if(!s||el.value===el.dataset.done)return;
+ const back=m=>{if(m)toast(m);el.blur();renderSales()};if(!guard())return back();const raw=el.value.trim();
+ if(f==='date'){if(!(new Date(raw).getFullYear()>2000))return back('Enter a full date');if(raw===day(s.ts))return}
+ else if(f==='time'){if(!raw)return back('Enter a time');if(raw===hhmm(s.ts))return}
+ else if(f==='name'){if(!raw)return back('The item needs a name');if(raw===s.items[n]?.name)return}
+ else if(['qty','price','total'].includes(f)){if(raw===''||!(num(raw)>=0)||(f==='qty'&&!(num(raw)>0)))return back('Enter a valid number');if(r2(num(raw))===r2(f==='total'?s.total:s.items[n]?.[f]))return}
+ el.dataset.done=el.value;if(el.tagName==='INPUT')el.defaultValue=el.value;
+ changeSale(s,x=>{const l=x.items[n];
+  if(f==='date'||f==='time')x.ts=new Date((f==='date'?raw:day(x.ts))+'T'+(f==='time'?raw:hhmm(x.ts))).getTime();
+  else if(f==='status'){x.void=raw==='void';x.hold=raw==='hold'}
+  else if(f==='method'){x.method=raw;if(raw!=='Cash')x.tendered=x.total;settle(x)}
+  else if(f==='total'){x.total=r2(num(raw));const v=num(x.vat);x.disc=r2(x.sub-(x.incl==='1'?x.total:x.total/(1+v/100)));settle(x)}
+  else if(l){if(f==='name'){const p=P.find(y=>y.name.toLowerCase()===raw.toLowerCase());Object.assign(l,p?{id:p.id,name:p.name,unit:uo(p.unit),price:num(p.price),cost:num(p.cost)}:{id:'',name:raw,unit:''})}else l[f]=f==='qty'?r3(num(raw)):num(raw);fromItems(x)}
+  return x},'Sale edited ('+f+')').then(()=>toast('Saved'),saveErr)}
+const typed=e=>e.target.type==='date'||e.target.type==='time';
+$('stable').addEventListener('change',e=>{if(e.target.dataset.f&&!typed(e))cellEdit(e.target)});
+$('stable').addEventListener('focusout',e=>{if(e.target.dataset.f&&typed(e))cellEdit(e.target)});
+$('stable').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.f){e.preventDefault();e.target.blur()}});
 function renderSales(){const p=$('period').value,list=inRange(),ok=list.filter(counts),sum=(a,f)=>r2(a.reduce((t,s)=>t+f(s),0));
  $('anchor').classList.toggle('hide',p==='all');$('rtitle').textContent=plabel(pkey(anchorTs(),p),p);
  $('stats').innerHTML=[['Sales',money(sum(ok,s=>s.total))],['Transactions',ok.length],['Gross profit (est.)',money(sum(ok,saleProfit))],['Cash',money(sum(ok.filter(s=>s.method==='Cash'),s=>s.total))],['Card + e-wallet',money(sum(ok.filter(s=>s.method!=='Cash'),s=>s.total))]].map(([a,b])=>`<div class="panel">${a}<b>${esc(b)}</b></div>`).join('');
- $('stable').innerHTML=list.slice(0,1000).map(s=>{const b=(a,t,c='')=>`<button class="${c}" data-u="${esc(s.uid)}" data-a="${a}">${t}</button> `;
-  return `<tr style="${s.void?'text-decoration:line-through;opacity:.6':s.hold?'opacity:.6':''}"><td>${esc(s.no)}</td><td>${esc(new Date(s.ts).toLocaleString())}</td><td class="cash">${esc(s.cashier)}</td><td>${s.void?'Void':s.hold?'On hold':s.manual?'Encoded':'Sold'}</td><td>${esc(s.method)}</td><td class="n">${s.items.length}</td><td class="n">${esc(money(s.total))}</td><td>${b('view','Receipt')}<span class="admin">${b('edit','Edit')}${s.void?'':b('hold',s.hold?'Resume':'Hold')+b('void','Void','bad')}${b('delete','Delete','bad')}</span></td></tr>`}).join('')||'<tr><td colspan="8">No sales in this period.</td></tr>';
+ drawSales(list);
  const anyC=cashiers()||list.some(x=>x.cashier);document.querySelectorAll('#sales .cash').forEach(e=>e.classList.toggle('hide',!anyC));
  const g={};allSales().filter(counts).forEach(s=>(g[pkey(s.ts,p)]=g[pkey(s.ts,p)]||[]).push(s));
  $('sumtitle').textContent={day:'Daily',week:'Weekly',month:'Monthly',year:'Yearly',all:'Overall'}[p]+' sales report';
@@ -353,15 +396,13 @@ async function changeSale(s,change,action){await serial(async()=>{const d=await 
 const confirmBox=(title,msg,label,fn)=>{open(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><div class="btns"><button data-close>Cancel</button><button class="bad" id="yes">${esc(label)}</button></div>`);$('yes').onclick=()=>{dlg.close();fn().catch(saveErr)}};
 $('stable').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=allSales().find(x=>x.uid===b.dataset.u);if(!s)return;const a=b.dataset.a;
  if(a==='view')return receipt(s);if(!guard())return;if(a==='edit')return saleForm(s);
- if(a==='hold')return changeSale(s,x=>({...x,hold:!x.hold}),s.hold?'Sale resumed':'Sale on hold').then(()=>toast(s.hold?'Counted again':'On hold: not counted'),saveErr);
- if(a==='void')return confirmBox('Void sale '+s.no+'?','It stays in the list but is not counted, and its stock is returned.','Yes, void',()=>changeSale(s,x=>({...x,void:true,hold:false}),'Sale voided'));
  confirmBox('Delete sale '+s.no+'?','Are you sure? It is removed for good and counted stock is returned.','Yes, delete',()=>changeSale(s,()=>null,'Sale deleted'))};
 function saleForm(s){if(!guard())return;if(!ready)return toast('Still loading your data');const local=ts=>{const d=new Date(ts);return day(d)+'T'+d.toTimeString().slice(0,5)};
  open(`<form id="sf"><h3>${s?'Edit sale '+esc(s.no):'Add sales entry'}</h3><label>Date and time<input type="datetime-local" id="sdate" required value="${local(s?s.ts:Date.now())}"></label>
  <div class="sline"><small>Item</small><small>Qty</small><small>Price</small><small>Cost</small><small></small></div><div id="slines"></div><button type="button" id="more">+ Add item</button>
  <datalist id="pnames">${P.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
  <label>Payment<select id="smethod">${['Cash','Card','E-wallet'].map(m=>`<option ${s?.method===m?'selected':''}>${m}</option>`).join('')}</select></label>
- <label>Discount (amount)<input type="number" step="any" min="0" id="sdisc" value="${esc(s?.disc||'')}"></label>
+ <label>Discount (amount)<input type="number" step="any" id="sdisc" value="${esc(s?.disc||'')}"></label>
  <label><input type="checkbox" id="sstock" style="width:auto" ${s?.nostock?'':'checked'}> Deduct these items from stock</label>
  <div class="row total"><span>Total</span><span id="stotal"></span></div><div class="btns"><button type="button" data-close>Cancel</button><button class="pri">Save</button></div></form>`);
  dlg.classList.add('wide');
@@ -371,7 +412,7 @@ function saleForm(s){if(!guard())return;if(!ready)return toast('Still loading yo
   r.querySelector('button').onclick=()=>{r.remove();sum()};$('slines').append(r)};
  const read=()=>[...$('slines').children].map(r=>{const [n,q,pr,co]=r.querySelectorAll('input');return{id:r.dataset.id,unit:r.dataset.unit,name:n.value.trim(),qty:r3(num(q.value)),price:num(pr.value),cost:num(co.value)}}).filter(l=>l.name&&l.qty>0);
  const vat=s?num(s.vat):num(S.vat),incl=s?s.incl:S.incl;
- const calc=()=>{const items=read(),sb=r2(items.reduce((a,l)=>a+r2(l.price*l.qty),0)),disc=Math.min(Math.max(num($('sdisc').value),0),sb),net=r2(sb-disc),tax=vat?r2(incl==='1'?net*vat/(100+vat):net*vat/100):0;return{items,sub:sb,disc,tax,total:r2(incl==='1'?net:net+tax)}};
+ const calc=()=>{const items=read(),sb=r2(items.reduce((a,l)=>a+r2(l.price*l.qty),0)),disc=Math.min(num($('sdisc').value),sb),net=r2(sb-disc),tax=vat?r2(incl==='1'?net*vat/(100+vat):net*vat/100):0;return{items,sub:sb,disc,tax,total:r2(incl==='1'?net:net+tax)}};
  const sum=()=>$('stotal').textContent=money(calc().total);
  (s?s.items:[null]).forEach(addLine);$('more').onclick=()=>{addLine();$('slines').lastChild.querySelector('input').focus()};$('sf').oninput=sum;sum();
  $('sf').onsubmit=async e=>{e.preventDefault();const t=calc();if(!t.items.length)return toast('Add at least one item with a name and quantity');
@@ -396,11 +437,18 @@ function appearance(){const r=document.documentElement.style,set=(k,v)=>v?r.setP
  const ac=isHex(S.accent)?S.accent:'';set('--accent',ac);set('--on',ac?(lum(ac)<.6?'#ffffff':'#101512'):'');
  if(document.activeElement!==$('bg'))$('bg').value=bg||'#f3f5f1';if(document.activeElement!==$('accent'))$('accent').value=ac||'#17734a';
  const logo=String(S.logo).startsWith('data:image/')?S.logo:'';$('logo').classList.toggle('hide',!logo);if(logo)$('logo').src=logo;
- const pic=isPic(S.bgimg)&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(S.bgimg)?S.bgimg:'';if(document.body.dataset.bg!==String(pic.length)){document.body.dataset.bg=pic.length;document.body.style.backgroundImage=pic?'url("'+pic+'")':'';document.body.classList.toggle('hasbg',!!pic)}}
+ showPicture()}
+let picFor='',picUrl='';
+async function showPicture(){const v=String(S.bgimg),b=document.body;b.style.setProperty('--bgfit',S.bgfit==='cover'?'cover':'contain');if(document.activeElement!==$('bgfit'))$('bgfit').value=S.bgfit==='cover'?'cover':'contain';
+ if(v===picFor)return;if(v.startsWith('file:')&&!store)return;picFor=v;let url='';
+ try{if(v.startsWith('file:')){url=URL.createObjectURL(await store.getPicture())}else if(/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v))url=v}catch{picFor='';return}
+ if(picFor!==v)return;if(picUrl.startsWith('blob:'))URL.revokeObjectURL(picUrl);picUrl=url;b.style.setProperty('--bgpic',url?'url("'+url+'")':'none');b.classList.toggle('hasbg',!!url)}
+$('bgfit').onchange=()=>setLook({bgfit:$('bgfit').value},'Picture fit saved');
 $('nobgimg').onclick=()=>setLook({bgimg:''},'Picture removed');
-$('bgfile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const img=await createImageBitmap(file);let size=1280,q=.75,data;
-  do{const k=Math.min(1,size/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);data=c.toDataURL('image/jpeg',q);size=Math.round(size*.85);q=Math.max(.5,q-.05)}while(data.length>150000&&size>300);
-  setLook({bgimg:data},'Background picture saved')}catch{toast('That image could not be read. Try a PNG or JPG.')}};
+$('bgfile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||!guard())return;if(!ready)return toast('Still loading your data');
+ if(file.size>20e6)return toast('That picture is over 20 MB. Choose a smaller one.');
+ try{(await createImageBitmap(file)).close()}catch{return toast('That image could not be read. Try a PNG or JPG.')}
+ toast('Uploading picture…');try{await store.putPicture(file);setLook({bgimg:'file:'+Date.now()},'Background picture saved')}catch(x){saveErr(x)}};
 const setLook=(patch,msg)=>{if(!guard())return;if(!ready)return toast('Still loading your data');saveSet(patch).then(()=>toast(msg),saveErr)};
 $('bg').onchange=()=>setLook({bg:$('bg').value},'Background saved');$('accent').onchange=()=>setLook({accent:$('accent').value},'Color saved');
 $('nocolor').onclick=()=>setLook({bg:'',accent:''},'Default colors restored');$('nologo').onclick=()=>setLook({logo:''},'Logo removed');
@@ -500,6 +548,10 @@ function answer(q){const t=q.toLowerCase(),has=r=>r.test(t),line=p=>p.name+(uo(p
  if(found.length)return list(found,p=>line(p)+': '+money(p.price)+', '+r3(num(p.stock))+' in stock, profit '+money(profitOf(p))+' each'+(p.status==='hold'?' (out of stock)':'')+(p.exp?', expires '+p.exp:''));
  if(has(/how many (items|products)/))return 'You have '+P.length+' products.';
  return 'I can answer from your store data. Try: "price of rice", "stock of eggs", "low stock", "expiring", "best selling", "sales today", "sales this month".'}
+$('askclaude').onclick=()=>{const q=$('cq').value.trim();if(!q)return toast('Type your question first');
+ const text=q+($('cdata').checked?'\n\nMy store products (name | unit | selling price in '+S.currency+' | stock):\n'+P.map(p=>[p.name,uo(p.unit),num(p.price),r3(num(p.stock))].join(' | ')).join('\n'):'');
+ const copied=navigator.clipboard?.writeText(text);window.open('https://claude.ai/new','_blank','noopener');
+ if(copied)copied.then(()=>toast('Copied. Paste it in Claude and send.'),()=>toast('Could not copy. Type your question in Claude.'));else toast('Could not copy. Type your question in Claude.')};
 $('askform').onsubmit=e=>{e.preventDefault();const q=$('ask').value.trim();if(!q)return;say(q,true);say(ready?answer(q):'Your data is still loading.');$('ask').value=''};
 $('asks').innerHTML=['Sales today','Low stock','Expiring soon','Best selling'].map(x=>`<button type="button">${x}</button>`).join('');
 $('asks').onclick=e=>{if(e.target.tagName==='BUTTON'){$('ask').value=e.target.textContent;$('askform').requestSubmit()}};

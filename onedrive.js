@@ -70,7 +70,12 @@ function excelStore(getToken,onSaved){
    catch(e){mem=before;etag=null;if(![409,412].includes(e.status))throw e;await new Promise(r=>setTimeout(r,300+Math.random()*900))}}
   const e=new Error('busy');e.status=412;throw e}
  const must=()=>{if(!inTx)throw new Error('write outside a transaction')};
- return{load,tx,backup:()=>buildBook(mem),sub(c,f){(subs[c]=subs[c]||[]).push(f)},
+ /* the background picture is its own file beside POS.xlsx, so it keeps full quality */
+ const PIC='/me/drive/root:/GroceryPOS/background';
+ async function putPicture(file){const r=await graph(PIC+':/createUploadSession',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'replace'}})});
+  if(!r.ok)await fail(r);const {uploadUrl}=await r.json();const u=await fetch(uploadUrl,{method:'PUT',headers:{'Content-Range':`bytes 0-${file.size-1}/${file.size}`},body:file});if(!u.ok)await fail(u)}
+ async function getPicture(){const r=await graph(PIC);if(!r.ok)await fail(r);const f=await fetch((await r.json())['@microsoft.graph.downloadUrl']);if(!f.ok)await fail(f);return f.blob()}
+ return{load,tx,putPicture,getPicture,backup:()=>buildBook(mem),sub(c,f){(subs[c]=subs[c]||[]).push(f)},
   async get(c,id){return mem[c][id]?copy(mem[c][id]):null},
   async set(c,id,d){must();mem[c][id]=copy(d)},
   async del(c,id){must();delete mem[c][id]}}}
