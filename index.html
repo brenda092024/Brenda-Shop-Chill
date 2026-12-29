@@ -15,7 +15,7 @@ button.pri{background:var(--accent);border-color:var(--accent);color:var(--on);f
 input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
 header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
 h1{font-size:17px;margin:0 auto 0 0}nav{display:flex;gap:4px}nav button.on{background:var(--accent);color:var(--on);border-color:var(--accent)}
-main{padding:14px;max-width:1300px;margin:auto}.view{display:none}.view.on{display:block}
+main{padding:14px;max-width:1760px;margin:auto}.view{display:none}.view.on{display:block}
 .note{background:var(--card);border-left:4px solid var(--warn);padding:8px 12px;margin-bottom:10px;border-radius:6px}
 .sell{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}@media(max-width:820px){.sell{grid-template-columns:minmax(0,1fr)}}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chips button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
@@ -33,10 +33,16 @@ label{display:block;margin:8px 0;color:var(--mute);font-size:13px}label input,la
 pre{background:#fff;color:#000;padding:12px;border-radius:8px;overflow:auto;font:13px/1.35 ui-monospace,monospace}
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;display:none;z-index:9;max-width:92vw}
 @media print{body>*:not(dialog){display:none}dialog button{display:none}}
+ .hide{display:none!important}
+#ptable input,#ptable select{padding:5px;width:80px}#ptable input[data-f=name]{width:190px}#ptable input[data-f=barcode]{width:125px}#ptable input[data-f=exp]{width:145px}#ptable input[type=number]{text-align:right}#ptable select{width:105px}
+#ptable td,#ptable th,#products th{padding:6px 4px}#ptable tr.hold{opacity:.55}#ptable input.auto{color:var(--mute);font-style:italic}
+input[type=color]{height:42px;padding:3px}.bad-t{color:var(--bad);font-weight:700}
+#logo,#rlogo{max-height:40px;max-width:120px}#rlogo{display:block;margin:0 auto 6px;max-height:90px}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;place-items:center}#lock.on{display:grid}#lock form{width:min(320px,90vw)}
 </style>
 </head>
 <body>
-<header><h1 id="storeName">Grocery POS</h1><nav id="nav"><button data-v="sell" class="on">Sell</button><button data-v="products">Products</button><button data-v="sales">Sales</button><button data-v="settings">Settings</button></nav></header>
+<header><img id="logo" class="hide" alt="Store logo"><h1 id="storeName">Grocery POS</h1><nav id="nav"><button data-v="sell" class="on">Sell</button><button data-v="products">Products</button><button data-v="sales">Sales</button><button data-v="settings">Settings</button><button data-v="other">Other</button></nav><button id="lockbtn" class="hide">Lock</button></header>
 <main>
 <div id="banner" class="note">Connecting to your store data…</div>
 <section id="sell" class="view on"><div class="sell">
@@ -48,32 +54,52 @@ pre{background:#fff;color:#000;padding:12px;border-radius:8px;overflow:auto;font
 </div></section>
 <section id="products" class="view">
  <div class="bar"><input id="pfind" placeholder="Find product" aria-label="Find product"><button id="add" class="pri">Add product</button><button id="import">Import CSV</button><button id="export">Export CSV</button><input type="file" id="file" accept=".csv" hidden></div>
- <div class="scroll"><table><thead><tr><th>Item/s Name</th><th>Unit</th><th>Barcode</th><th>Category</th><th class="n">Cost</th><th class="n">Selling price</th><th class="n">Selling %</th><th class="n">Stock</th><th></th></tr></thead><tbody id="ptable"></tbody></table></div>
+ <div class="scroll"><table><thead><tr><th>Barcode</th><th>Item/s Name</th><th>Unit</th><th>Stock</th><th>Low at</th><th>Category</th><th>Cost</th><th>Selling price</th><th>Selling %</th><th class="n">Profit per item</th><th>Expiration</th><th>Status</th><th>Delete</th></tr></thead><tbody id="ptable"></tbody></table></div>
 </section>
 <section id="sales" class="view">
- <div class="bar"><input type="date" id="from" aria-label="From date"><input type="date" id="to" aria-label="To date"><button id="exportSales">Export CSV</button></div>
+ <div class="bar"><select id="period" aria-label="Report"><option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="year">Yearly</option><option value="all">Overall</option></select><input type="date" id="anchor" aria-label="Date in the period"><button id="exportSales">Export CSV</button></div>
+ <h3 id="rtitle"></h3>
  <div id="stats" class="stats"></div>
  <div class="scroll"><table><thead><tr><th>Receipt</th><th>Time</th><th>Payment</th><th class="n">Items</th><th class="n">Total</th><th></th></tr></thead><tbody id="stable"></tbody></table></div>
- <h3>Top items</h3><div class="scroll"><table><tbody id="top"></tbody></table></div>
+ <h3 id="sumtitle"></h3><div class="scroll"><table><thead><tr><th>Period</th><th class="n">Transactions</th><th class="n">Sales</th><th class="n">Profit (est.)</th></tr></thead><tbody id="summary"></tbody></table></div>
 </section>
 <section id="settings" class="view"><form id="sform" class="panel" style="max-width:460px">
  <label>Store name<input name="name"></label><label>Address / contact (shown on receipt)<input name="address"></label>
  <label>Currency<select name="currency"><option value="₱">₱ Philippine peso</option><option value="AED">AED UAE dirham</option><option value="$">$ Dollar</option><option value="€">€ Euro</option><option value="£">£ Pound</option><option value="₹">₹ Rupee</option><option value="SAR">SAR Saudi riyal</option></select></label>
  <label>VAT / tax rate %<input name="vat" type="number" min="0" step="0.01"></label>
  <label>Prices<select name="incl"><option value="1">already include tax</option><option value="0">tax is added at checkout</option></select></label>
- <label>Receipt footer<input name="footer"></label><button class="pri">Save settings</button></form></section>
+ <label>Receipt footer<input name="footer"></label><button class="pri">Save settings</button></form>
+<div class="panel" style="max-width:460px;margin-top:12px"><b>Appearance</b>
+ <label>Background color<input type="color" id="bg"></label><label>Button color<input type="color" id="accent"></label>
+ <label>Store logo or brand image<input type="file" id="logofile" accept="image/*"></label>
+ <div class="btns"><button id="nologo">Remove logo</button><button id="nocolor">Default colors</button></div></div>
+<form id="passform" class="panel" style="max-width:460px;margin-top:12px"><b>Password to open this POS</b><p id="passinfo"></p>
+ <label id="oldbox">Current password<input type="password" id="oldpass" autocomplete="current-password"></label>
+ <label>New password<input type="password" id="newpass" autocomplete="new-password"></label>
+ <label>Type it again<input type="password" id="newpass2" autocomplete="new-password"></label>
+ <div class="btns"><button class="pri">Save password</button><button type="button" id="nopass">Remove password</button></div></form></section>
+<section id="other" class="view">
+ <h3>Best and low selling items</h3>
+ <div class="bar"><select id="operiod" aria-label="Period"><option value="day">Today</option><option value="week">This week</option><option value="month">This month</option><option value="year">This year</option><option value="all" selected>Overall</option></select>
+ <select id="osort" aria-label="Sort"><option value="q-">Best selling (quantity)</option><option value="q+">Low selling (quantity)</option><option value="v-">Highest sales amount</option><option value="v+">Lowest sales amount</option><option value="p-">Highest profit</option><option value="n+">Name A to Z</option></select><button id="exportRank">Export CSV</button></div>
+ <div class="scroll"><table><thead><tr><th>Item/s Name</th><th>Unit</th><th class="n">Quantity sold</th><th class="n">Sales amount</th><th class="n">Profit (est.)</th><th class="n">Stock left</th></tr></thead><tbody id="rank"></tbody></table></div>
+ <h3>Expired and near to expire</h3>
+ <div class="bar"><select id="within" aria-label="Days ahead"><option value="7">Within 7 days</option><option value="30" selected>Within 30 days</option><option value="60">Within 60 days</option><option value="90">Within 90 days</option><option value="36500">All with a date</option></select><button id="exportExp">Export CSV</button></div>
+ <div class="scroll"><table><thead><tr><th>Barcode</th><th>Item/s Name</th><th>Unit</th><th class="n">Stock</th><th>Expiration</th><th>Days left</th></tr></thead><tbody id="expiring"></tbody></table></div>
+</section>
 </main>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<div id="lock"><form id="lockform" class="panel"><h3>POS locked</h3><label>Password<input type="password" id="lockpass" autocomplete="current-password"></label><button class="pri">Unlock</button></form></div>
 <datalist id="units"><option value="pc"><option value="pcs"><option value="kg"><option value="g"><option value="L"><option value="ml"><option value="pack"><option value="box"><option value="bottle"><option value="sack"></datalist>
 <script src="msal-browser.min.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="config.js"></script>
-<script src="onedrive.js"></script>
+<script src="onedrive.js?v=2"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round((Number(n)+Number.EPSILON)*100)/100, num=v=>Number.isFinite(+v)?+v:0, r3=n=>Math.round(n*1000)/1000;
-const DEF={name:'My Grocery Store',address:'',currency:'₱',vat:0,incl:'1',footer:'Thank you, come again!'};
+const DEF={bg:'',accent:'',logo:'',pass:'',name:'My Grocery Store',address:'',currency:'₱',vat:0,incl:'1',footer:'Thank you, come again!'};
 let S={...DEF},P=[],D=[],cart=[],cat='All',store=null,dl=null,ready=false,busy=false;
 const money=n=>S.currency+' '+num(n).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2});
 const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
@@ -103,20 +129,20 @@ function renderSell(){
  if(!cats.includes(cat))cat='All';
  $('chips').innerHTML=cats.map(c=>`<button data-c="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('');
  const s=$('search').value.trim().toLowerCase();
- const list=P.filter(p=>(cat==='All'||p.category===cat)&&(!s||p.name.toLowerCase().includes(s)||String(p.barcode||'').includes(s)));
- $('grid').innerHTML=list.length?`<table class="items"><thead><tr><th>Item/s Name</th><th>Unit</th><th class="cat">Category</th><th class="n">Selling price</th><th class="n">Stock</th><th></th></tr></thead><tbody>${list.map(p=>`<tr data-id="${esc(p.id)}"><td>${esc(p.name)}</td><td>${esc(uo(p.unit))}</td><td class="cat">${esc(p.category)}</td><td class="n">${esc(money(p.price))}</td><td class="n ${num(p.stock)<=num(p.low)?'low':''}">${esc(r3(num(p.stock)))}</td><td><button aria-label="Add ${esc(p.name)}">Add</button></td></tr>`).join('')}</tbody></table>`
+ const list=P.filter(p=>p.status!=='hold'&&(cat==='All'||p.category===cat)&&(!s||p.name.toLowerCase().includes(s)||String(p.barcode||'').includes(s)));
+ $('grid').innerHTML=list.length?`<table class="items"><thead><tr><th>Item/s Name</th><th>Unit</th><th class="n">Selling price</th><th class="n">Stock</th><th class="n">Profit</th><th></th></tr></thead><tbody>${list.map(p=>`<tr data-id="${esc(p.id)}"><td>${esc(p.name)}</td><td>${esc(uo(p.unit))}</td><td class="n">${esc(money(p.price))}</td><td class="n ${num(p.stock)<=num(p.low)?'low':''}">${esc(r3(num(p.stock)))}</td><td class="n">${esc(money(r2(num(p.price)-num(p.cost))))}</td><td><button aria-label="Add ${esc(p.name)}">Add</button></td></tr>`).join('')}</tbody></table>`
   :(P.length?'<p>No matching item.</p>':ready?'<div class="panel">No products yet. Add yours in <b>Products</b>, or <button id="sample">load sample items</button> to try it.</div>':'')}
 function totals(){const sub=r2(cart.reduce((a,l)=>a+r2(l.price*l.qty),0)),disc=Math.min(Math.max(num($('discount').value),0),sub),net=r2(sub-disc),v=num(S.vat);
  const tax=v?r2(S.incl==='1'?net*v/(100+v):net*v/100):0;return{sub,disc:r2(disc),tax,total:r2(S.incl==='1'?net:net+tax)}}
 const sized=u=>/^\d/.test(u), qu=(n,u)=>n+(sized(u)?' × ':' ')+u;
 function renderTotals(){const t=totals();$('totals').innerHTML=`<div class="row"><span>Subtotal</span><span>${esc(money(t.sub))}</span></div>${num(S.vat)?`<div class="row"><span>${S.incl==='1'?'Tax included':'Tax'} (${esc(num(S.vat))}%)</span><span>${esc(money(t.tax))}</span></div>`:''}<div class="row total"><span>Total</span><span>${esc(money(t.total))}</span></div>`;$('pay').disabled=!cart.length||busy}
 function renderCart(){$('lines').innerHTML=cart.map((l,i)=>`<div class="line"><span>${esc(l.name)}</span><b>${esc(money(r2(l.price*l.qty)))}</b><span class="qty"><button data-i="${i}" data-d="-1" aria-label="Less">−</button><input type="number" data-i="${i}" value="${esc(l.qty)}" min="0" step="any" aria-label="Quantity"><button data-i="${i}" data-d="1" aria-label="More">+</button> ${sized(l.unit)?'× ':''}${esc(l.unit)}</span><button class="bad" data-i="${i}" data-d="x">Remove</button></div>`).join('')||'<p style="color:var(--mute)">Scan or tap an item to start.</p>';renderTotals()}
-function addItem(p){if(busy)return;const l=cart.find(x=>x.id===p.id);if(l)l.qty=r3(l.qty+1);else cart.push({id:p.id,name:p.name,price:num(p.price),cost:num(p.cost),unit:uo(p.unit),qty:1});
+function addItem(p){if(busy)return;if(p.status==='hold')return toast(p.name+' is on hold');if(p.exp&&daysLeft(p.exp)<0)toast(p.name+' expired on '+p.exp);const l=cart.find(x=>x.id===p.id);if(l)l.qty=r3(l.qty+1);else cart.push({id:p.id,name:p.name,price:num(p.price),cost:num(p.cost),unit:uo(p.unit),qty:1});
  if(num(p.stock)<(l?l.qty:1))toast(p.name+': more than recorded stock');renderCart()}
 $('search').addEventListener('input',renderSell);
 $('search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const s=e.target.value.trim().toLowerCase();if(!s)return;
- const m=P.filter(p=>p.name.toLowerCase().includes(s));const p=P.find(p=>String(p.barcode||'').toLowerCase()===s)||(m.length===1?m[0]:null);
- if(p){addItem(p);e.target.value='';renderSell()}else{toast(m.length?'Several matches. Tap the right one.':'Item not found');e.target.select()}});
+ const m=P.filter(p=>p.status!=='hold'&&p.name.toLowerCase().includes(s));const p=findCode(s)||(m.length===1?m[0]:null);
+ if(p){addItem(p);e.target.value='';renderSell()}else if(m.length){toast('Several matches. Tap the right one.');e.target.select()}else{e.target.value='';renderSell();unknown(s)}});
 $('chips').onclick=e=>{const b=e.target.closest('button');if(b){cat=b.dataset.c;renderSell()}};
 $('grid').onclick=e=>{if(e.target.id==='sample')return sample(e.target);const b=e.target.closest('tr[data-id]');if(b){const p=P.find(x=>x.id===b.dataset.id);if(p)addItem(p)}};
 $('lines').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const i=+b.dataset.i;if(b.dataset.d==='x')cart.splice(i,1);else{cart[i].qty=r3(cart[i].qty+ +b.dataset.d);if(cart[i].qty<=0)cart.splice(i,1)}renderCart()};
@@ -150,17 +176,17 @@ async function finish(t,method,tendered){busy=true;const now=new Date(),two=n=>S
 function receiptText(s){const W=32,row=(a,b)=>{a=String(a);b=String(b);return a.length+b.length<W?a+' '.repeat(W-a.length-b.length)+b:a+'\n'+b.padStart(W)},mid=x=>' '.repeat(Math.max(0,(W-x.length)>>1))+x,hr='-'.repeat(W);
  return[mid(S.name),S.address&&mid(S.address),hr,'Receipt '+s.no,new Date(s.ts).toLocaleString(),s.void&&mid('*** VOID ***'),hr,...s.items.map(l=>l.name+(sized(l.unit)?' '+l.unit:'')+'\n'+row('  '+l.qty+(sized(l.unit)||!uo(l.unit)?'':' '+l.unit)+' x '+l.price.toFixed(2),r2(l.qty*l.price).toFixed(2))),hr,row('Subtotal',s.sub.toFixed(2)),s.disc&&row('Discount','-'+s.disc.toFixed(2)),s.tax&&row((s.incl==='1'?'Incl. tax ':'Tax ')+s.vat+'%',s.tax.toFixed(2)),row('TOTAL '+S.currency,s.total.toFixed(2)),row(s.method,s.tendered.toFixed(2)),row('Change',s.change.toFixed(2)),hr,S.footer&&mid(S.footer)].filter(Boolean).join('\n')}
 function receipt(s){const text=receiptText(s),hosted=!!window.claude;
- open(`<h3>${s.void?'Voided sale':'Change: '+esc(money(s.change))}</h3><pre>${esc(text)}</pre><div class="btns">${hosted?'':'<button id="print">Print</button>'}<button id="copy">Copy</button>${dl?'<button id="savr">Save file</button>':''}<button class="pri" data-close>Done</button></div>`);
+ open(`<h3>${s.void?'Voided sale':'Change: '+esc(money(s.change))}</h3>${String(S.logo).startsWith('data:image/')?`<img id="rlogo" alt="" src="${esc(S.logo)}">`:''}<pre>${esc(text)}</pre><div class="btns">${hosted?'':'<button id="print">Print</button>'}<button id="copy">Copy</button>${dl?'<button id="savr">Save file</button>':''}<button class="pri" data-close>Done</button></div>`);
  if($('print'))$('print').onclick=()=>print();
  $('copy').onclick=()=>navigator.clipboard.writeText(text).then(()=>toast('Receipt copied'),()=>toast('Could not copy'));
  if($('savr'))$('savr').onclick=()=>save('receipt-'+s.no+'.txt',text)}
 async function save(name,data){try{if(dl)await dl.save({filename:name,data});else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=name;a.click()}}catch{toast('File was not saved')}}
-$('pay').onclick=pay;addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();pay()}});
+$('pay').onclick=pay;addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();if(!locked&&$('sell').classList.contains('on'))pay()}});
 
 /* products */
 const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s)&&!/^-?\d+(\.\d+)?$/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 const csv=rows=>'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\n');
-const COLS=['name','barcode','category','unit','cost','price','stock','low','pct'];
+const COLS=['barcode','name','unit','stock','low','category','cost','price','pct','exp','status'];
 /* turns "1.5", "1.5l" or "2 kilo" into a tidy unit; a bare number is guessed from the item */
 const UNITS=[['kg','k|kg|kgs|kl|kilo|kilos|kilogram|kilograms'],['g','g|gm|gms|gr|gram|grams'],['L','l|lt|ltr|ltrs|liter|liters|litre|litres'],['ml','ml|mls'],['pc','pc|piece'],['pcs','pcs|pieces'],['pack','p|pk|pck|pack|packs'],['box','bx|box|boxes'],['bottle','btl|bot|bottle|bottles'],['sack','sk|sack|sacks'],['can','can|cans'],['dozen','dz|doz|dozen']];
 const unitName=w=>UNITS.find(([,a])=>a.split('|').includes(w.toLowerCase()))?.[0];
@@ -174,28 +200,51 @@ function guessUnit(n,name,cat){const t=(name+' '+cat).toLowerCase();
  if(has('drink|soda|juice|water|milk|oil|vinegar|soy sauce|beer|wine|liquor|beverage'))return n>=50?'ml':'L';
  if(has('rice|sugar|salt|flour|meat|pork|beef|chicken|fish|onion|garlic|tomato|potato|vegetable|fruit|banana|corn|feeds'))return n>=50?'g':'kg';
  return !Number.isInteger(n)?'kg':n===1?'pc':'pcs'}
-function smartUnit(v,name,cat){v=String(v??'').trim().replace(/(\d),(\d)/g,'$1.$2');if(!v)return'';if(v.toLowerCase()==='pc')return'1 pc';
- if(/^\d*\.?\d+$/.test(v))return +v+' '+guessUnit(+v,name,cat);
- const m=v.match(/^(\d*\.?\d+)?\s*([a-z]+)$/i),u=m&&unitName(m[2]);return(u?(m[1]?+m[1]+' ':'')+u:v).slice(0,20)}
-const uo=u=>u&&u!=='pc'?u:'';
+function smartUnit(v,name,cat){v=String(v??'').trim().replace(/(\d),(\d)/g,'$1.$2');if(!v)return'';if(v.toLowerCase()==='pc')return'1pc';
+ if(/^\d*\.?\d+$/.test(v))return +v+guessUnit(+v,name,cat);
+ const m=v.match(/^(\d*\.?\d+)?\s*([a-z]+)$/i),u=m&&unitName(m[2]);return(u?(m[1]?+m[1]:'')+u:tight(v)).slice(0,20)}
+const tight=u=>String(u).replace(/(\d)\s+(?=[A-Za-z])/,'$1');
+const uo=u=>u&&u!=='pc'?tight(u):'';
 const auto=p=>num(p.pct)>0&&num(p.cost)>0, priceOf=(c,pc)=>r2(num(c)*(1+num(pc)/100));
-function renderProducts(){const s=$('pfind').value.toLowerCase();$('ptable').innerHTML=P.filter(p=>(p.name+' '+p.barcode+' '+p.category).toLowerCase().includes(s)).map(p=>`<tr><td>${esc(p.name)}</td><td><input class="unit" list="units" maxlength="20" data-unit="${esc(p.id)}" value="${esc(uo(p.unit))}" aria-label="Unit for ${esc(p.name)}"></td><td>${esc(p.barcode)}</td><td>${esc(p.category)}</td><td class="n">${esc(money(p.cost))}</td><td class="n">${auto(p)?esc(money(p.price)):`<input class="pct" type="number" step="0.01" min="0" inputmode="decimal" data-price="${esc(p.id)}" value="${esc(num(p.price))}" aria-label="Selling price for ${esc(p.name)}">`}</td><td class="n">${num(p.cost)>0?`<input class="pct" type="number" step="0.01" min="0" inputmode="decimal" data-pct="${esc(p.id)}" value="${num(p.pct)>0?esc(num(p.pct)):''}" aria-label="Selling percent for ${esc(p.name)}"> %`:'<span title="Enter a cost price first">–</span>'}</td><td class="n ${num(p.stock)<=num(p.low)?'low':''}">${esc(r3(num(p.stock)))}</td><td><button data-id="${esc(p.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="9">No products.</td></tr>'}
-$('pfind').oninput=renderProducts;
-$('ptable').addEventListener('change',async e=>{const uid=e.target.dataset.unit;if(uid){const v=e.target.value;let u;try{await serial(async()=>{const o=await store.get('products',uid);if(!o)return;u=o.unit=smartUnit(v,o.name,o.category||'');delete o.id;await store.set('products',uid,o)});e.target.value=u;toast(u?'Unit set to '+u+'. Type it again if that is wrong.':'Unit cleared')}catch(x){saveErr(x)}return}
- const pid=e.target.dataset.pct,id=pid||e.target.dataset.price;if(!id)return;const v=e.target.value;
- if((!pid&&v==='')||num(v)<0){toast('Enter a number of 0 or more');return renderProducts()}
- try{await serial(async()=>{const o=await store.get('products',id);if(!o)return;if(pid){o.pct=num(v);if(auto(o))o.price=priceOf(o.cost,o.pct)}else{o.price=r2(num(v));o.pct=0}delete o.id;await store.set('products',id,o)});toast('Product updated')}catch(x){saveErr(x)}});
-function edit(p){if(!ready)return toast('Still loading your data');const n=!p;p=p||{name:'',barcode:'',category:'',unit:'',cost:'',price:'',stock:'',low:5};
+const pctShow=p=>num(p.pct)>0?num(p.pct):num(p.cost)>0&&num(p.price)>0?r2((num(p.price)/num(p.cost)-1)*100):'';
+const profitOf=p=>r2(num(p.price)-num(p.cost));
+function fields(p){return{barcode:p.barcode||'',name:p.name,unit:uo(p.unit),stock:r3(num(p.stock)),low:num(p.low),category:p.category||'',cost:num(p.cost),price:num(p.price),pct:pctShow(p),exp:p.exp||'',status:p.status==='hold'?'hold':'active'}}
+function rowHTML(p){const v=fields(p),inp=(f,a='')=>`<td><input data-f="${f}" value="${esc(v[f])}" ${a} aria-label="${f} of ${esc(p.name)}"></td>`,d='type="number" step="any" inputmode="decimal"';
+ return `<tr data-id="${esc(p.id)}">${inp('barcode')}${inp('name')}${inp('unit','list="units" maxlength="20"')}${inp('stock',d)}${inp('low',d)}${inp('category')}${inp('cost',d+' min="0"')}${inp('price',d+' min="0"')}${inp('pct',d)}<td class="n profit"></td>${inp('exp','type="date"')}<td><select data-f="status" aria-label="Status of ${esc(p.name)}"><option value="active">Active</option><option value="hold" ${v.status==='hold'?'selected':''}>On hold</option></select></td><td><button class="bad" data-del="${esc(p.id)}">Delete</button></td></tr>`}
+function patchRow(tr,p,force){const v=fields(p);tr.querySelectorAll('[data-f]').forEach(el=>{if(force||el!==document.activeElement)el.value=v[el.dataset.f]});
+ tr.querySelector('[data-f=pct]').classList.toggle('auto',!(num(p.pct)>0));tr.querySelector('.profit').textContent=money(profitOf(p));
+ tr.querySelector('[data-f=stock]').classList.toggle('low',num(p.stock)<=num(p.low));tr.querySelector('[data-f=exp]').classList.toggle('bad-t',!!p.exp&&daysLeft(p.exp)<0);tr.classList.toggle('hold',p.status==='hold')}
+function renderProducts(force){const s=$('pfind').value.toLowerCase(),t=$('ptable'),list=P.filter(p=>(p.name+' '+p.barcode+' '+p.category).toLowerCase().includes(s));
+ const rows=[...t.querySelectorAll('tr[data-id]')],ids=list.map(p=>p.id);
+ /* while someone is typing in the table, update the other cells but leave the rows where they are */
+ if(!t.contains(document.activeElement)&&rows.map(r=>r.dataset.id).join('|')!==ids.join('|'))t.innerHTML=list.map(rowHTML).join('')||'<tr><td colspan="13">No products.</td></tr>';
+ else if(!list.length&&!t.contains(document.activeElement))t.innerHTML='<tr><td colspan="13">No products.</td></tr>';
+ t.querySelectorAll('tr[data-id]').forEach(tr=>{const p=P.find(x=>x.id===tr.dataset.id);if(p)patchRow(tr,p,force===true);else if(!tr.contains(document.activeElement))tr.remove()})}
+$('pfind').oninput=()=>renderProducts();
+$('ptable').addEventListener('focusout',()=>setTimeout(()=>renderProducts(),50));
+$('ptable').addEventListener('change',async e=>{const f=e.target.dataset.f,tr=e.target.closest('tr[data-id]');if(!f||!tr)return;const id=tr.dataset.id,raw=e.target.value.trim(),n=num(raw);
+ const no=m=>{toast(m);const p=P.find(x=>x.id===id);if(p)patchRow(tr,p,true)};
+ if(f==='name'&&!raw)return no('Enter a name');if(['cost','price','pct','low'].includes(f)&&n<0)return no('Enter 0 or more');
+ if(f==='barcode'&&raw&&P.some(x=>x.id!==id&&x.barcode===raw))return no('Another product already uses that barcode');
+ try{await serial(async()=>{const o=await store.get('products',id);if(!o)return;
+   if(f==='price'){o.price=r2(n);o.pct=0}else if(f==='pct'){o.pct=n;if(auto(o))o.price=priceOf(o.cost,o.pct)}else if(f==='cost'){o.cost=n;if(auto(o))o.price=priceOf(o.cost,o.pct)}
+   else if(f==='stock'||f==='low')o[f]=n;else if(f==='unit')o.unit=smartUnit(raw,o.name,o.category||'');else o[f]=raw;
+   delete o.id;await store.set('products',id,o)});toast('Saved')}catch(x){saveErr(x);renderProducts(true)}});
+$('ptable').onclick=e=>{const id=e.target.dataset.del;if(!id)return;const p=P.find(x=>x.id===id);if(!p)return;
+ open(`<h3>Delete ${esc(p.name)}?</h3><p>Are you sure? This cannot be undone here. Past sales stay in your reports.</p><p>If it is only unavailable for now, put it on hold instead.</p><div class="btns"><button data-close>Cancel</button><button id="hold">Put on hold</button><button class="bad" id="yesdel">Yes, delete</button></div>`);
+ $('hold').onclick=()=>{dlg.close();serial(async()=>{const o=await store.get('products',id);if(o){o.status='hold';delete o.id;await store.set('products',id,o)}}).then(()=>toast(p.name+' is on hold'),saveErr)};
+ $('yesdel').onclick=()=>{dlg.close();serial(()=>store.del('products',id)).then(()=>toast('Deleted'),saveErr)}};
+function edit(code){if(!ready)return toast('Still loading your data');const n=true,p={name:'',barcode:code||'',category:'',unit:'',cost:'',price:'',stock:'',low:5,exp:''};
  const f=(k,l,a='')=>`<label>${l}<input name="${k}" value="${esc(p[k])}" ${a}></label>`,d='type="number" step="0.001" inputmode="decimal"';
- open(`<form id="pf"><h3>${n?'Add':'Edit'} product</h3>${f('name','Item/s Name','required')}${f('barcode','Barcode (click here and scan)')}${f('category','Category')}<label>Unit (for example 1.5 L, 2 kg, 5 pcs)<input name="unit" list="units" maxlength="20" value="${esc(uo(p.unit))}"></label>${f('cost','Cost price',d+' min="0"')}${f('price','Selling price',d+' min="0" required')}<label>Selling % (added on top of cost)<input id="pct" type="number" step="0.01" min="0" inputmode="decimal" value="${num(p.pct)>0?esc(num(p.pct)):''}" placeholder="Blank or 0 = type the price yourself"></label>${f('stock','Stock on hand',d)}${f('low','Warn when stock is at or below',d)}<div class="btns">${n?'':'<button type="button" class="bad" id="del">Delete</button>'}<button type="button" data-close>Cancel</button><button class="pri">Save</button></div></form>`);
+ open(`<form id="pf"><h3>${n?'Add':'Edit'} product</h3>${f('name','Item/s Name','required')}${f('barcode','Barcode (click here and scan)')}${f('category','Category')}<label>Unit (for example 1.5 L, 2 kg, 5 pcs)<input name="unit" list="units" maxlength="20" value="${esc(uo(p.unit))}"></label>${f('cost','Cost price',d+' min="0"')}${f('price','Selling price',d+' min="0" required')}<label>Selling % (added on top of cost)<input id="pct" type="number" step="0.01" min="0" inputmode="decimal" value="${num(p.pct)>0?esc(num(p.pct)):''}" placeholder="Blank or 0 = type the price yourself"></label>${f('stock','Stock on hand',d)}${f('low','Warn when stock is at or below',d)}${f('exp','Expiration date (optional)','type="date"')}<div class="btns"><button type="button" data-close>Cancel</button><button class="pri">Save</button></div></form>`);
  const F=$('pf').elements,pc=$('pct'),apply=()=>{const on=num(pc.value)>0&&num(F.cost.value)>0;F.price.readOnly=on;F.price.style.opacity=on?.6:1;if(on)F.price.value=priceOf(F.cost.value,pc.value)};
  pc.oninput=F.cost.oninput=apply;apply();
  F.unit.onchange=()=>F.unit.value=smartUnit(F.unit.value,F.name.value,F.category.value);
  $('pf').onsubmit=async e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));['cost','price','stock','low'].forEach(k=>o[k]=num(o[k]));o.pct=Math.max(num($('pct').value),0);if(auto(o))o.price=priceOf(o.cost,o.pct);o.name=o.name.trim();o.category=o.category.trim();o.unit=smartUnit(o.unit,o.name,o.category);o.barcode=o.barcode.trim();o.category=o.category.trim();
-  if(!o.name)return toast('Enter a name');if(o.barcode&&P.some(x=>x.id!==p.id&&x.barcode===o.barcode))return toast('Another product already uses that barcode');
-  dlg.close();try{await serial(()=>store.set('products',p.id||rid(),o));toast('Product saved')}catch(x){saveErr(x)}};
- if($('del'))$('del').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Tap again to delete';return}dlg.close();serial(()=>store.del('products',p.id)).catch(saveErr)}}
-$('add').onclick=()=>edit();$('ptable').onclick=e=>{const id=e.target.dataset.id;if(id)edit(P.find(p=>p.id===id))};
+  if(!o.name)return toast('Enter a name');if(o.barcode&&P.some(x=>x.barcode===o.barcode))return toast('Another product already uses that barcode');
+  dlg.close();try{await serial(()=>store.set('products',rid(),o));toast('Product saved')}catch(x){saveErr(x)}};
+}
+$('add').onclick=()=>edit();
 $('export').onclick=()=>save('products.csv',csv([COLS,...P.map(p=>COLS.map(k=>p[k]))]));
 function parseCSV(t){const rows=[];let r=[],c='',qt=false;for(let i=0;i<t.length;i++){const h=t[i];if(qt){if(h==='"'){if(t[i+1]==='"'){c+='"';i++}else qt=false}else c+=h}else if(h==='"')qt=true;else if(h===','){r.push(c);c=''}else if(h==='\n'){r.push(c);rows.push(r);r=[];c=''}else if(h!=='\r')c+=h}if(c||r.length){r.push(c);rows.push(r)}return rows}
 $('import').onclick=()=>ready?$('file').click():toast('Still loading your data');
@@ -207,28 +256,91 @@ $('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!
    if(h.includes('price')&&g('price')!==''&&!(h.includes('pct')&&g('pct')!==''))o.pct=0;if(auto(o))o.price=priceOf(o.cost,o.pct);if(bad||!Number.isFinite(o.price)){skip++;continue}o.unit=smartUnit(uo(o.unit),o.name,o.category||'');const id=old?old.id:rid();delete o.id;await store.set('products',id,o);if(old)Object.assign(old,o);else seen.push({...o,id});n++}});
   toast(n+' products imported'+(skip?', '+skip+' skipped (check prices and numbers)':''))}catch(x){saveErr(x)}};
 async function sample(btn){btn.disabled=true;const rows=[['Rice (sample)','1001','Staples','',44,52,100,10],['Eggs (sample)','1002','Fresh','',7,9,180,30],['Sardines can (sample)','1003','Canned','',19,24,60,12],['Instant noodles (sample)','1004','Staples','',11,15,90,20],['Soft drink 1.5L (sample)','1005','Drinks','',62,75,24,6],['Cooking oil 1L (sample)','1006','Staples','',95,115,20,5],['Onions (sample)','1007','Fresh','',90,130,15,3],['Bath soap (sample)','1008','Household','',28,36,4,5]];
- try{await serial(async()=>{for(const r of rows){const o=Object.fromEntries(COLS.map((k,i)=>[k,r[i]??0]));await store.set('products','sample-'+o.barcode,o)}})}catch(e){saveErr(e)}}
+ try{await serial(async()=>{for(const r of rows){const o=Object.fromEntries(['name','barcode','category','unit','cost','price','stock','low'].map((k,i)=>[k,r[i]]));await store.set('products','sample-'+o.barcode,o)}})}catch(e){saveErr(e)}}
 
 /* sales */
 const allSales=()=>D.flatMap(d=>(d.sales||[]).map(s=>({...s,doc:d.id}))).sort((a,b)=>b.ts-a.ts);
-const inRange=()=>{const a=$('from').value,b=$('to').value;return allSales().filter(s=>(!a||day(s.ts)>=a)&&(!b||day(s.ts)<=b))};
-function renderSales(){const list=inRange(),ok=list.filter(s=>!s.void),sum=f=>r2(ok.reduce((a,s)=>a+f(s),0));
- const revenue=sum(s=>s.total),profit=sum(s=>s.sub-s.disc-(s.incl==='1'?s.tax:0)-s.items.reduce((a,l)=>a+l.cost*l.qty,0));
- $('stats').innerHTML=[['Sales',money(revenue)],['Transactions',ok.length],['Gross profit (est.)',money(profit)],['Cash',money(sum(s=>s.method==='Cash'?s.total:0))],['Card + e-wallet',money(sum(s=>s.method!=='Cash'?s.total:0))]].map(([a,b])=>`<div class="panel">${a}<b>${esc(b)}</b></div>`).join('');
- $('stable').innerHTML=list.slice(0,300).map(s=>`<tr style="${s.void?'text-decoration:line-through;opacity:.6':''}"><td>${esc(s.no)}</td><td>${esc(new Date(s.ts).toLocaleString())}</td><td>${esc(s.method)}</td><td class="n">${s.items.length}</td><td class="n">${esc(money(s.total))}</td><td><button data-u="${esc(s.uid)}" data-a="view">Receipt</button> ${s.void?'':`<button class="bad" data-u="${esc(s.uid)}" data-a="void">Void</button>`}</td></tr>`).join('')||'<tr><td colspan="6">No sales in these dates.</td></tr>';
- const m={};ok.forEach(s=>s.items.forEach(l=>{const x=m[l.id]||(m[l.id]={name:l.name,unit:l.unit,q:0,v:0});x.q+=l.qty;x.v+=l.qty*l.price}));
- $('top').innerHTML=Object.values(m).sort((a,b)=>b.v-a.v).slice(0,10).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${esc(qu(r3(x.q),x.unit))}</td><td class="n">${esc(money(x.v))}</td></tr>`).join('')||'<tr><td>Nothing sold yet.</td></tr>'}
-$('from').value=$('to').value=day(Date.now());$('from').onchange=$('to').onchange=renderSales;
+const pkey=(ts,p)=>{const d=new Date(ts);if(p==='week'){d.setDate(d.getDate()-(d.getDay()+6)%7);return day(d)}return p==='all'?'all':day(d).slice(0,p==='year'?4:p==='month'?7:10)};
+const plabel=(k,p)=>p==='all'?'Overall':p==='week'?'Week of '+k:k;
+const anchorTs=()=>new Date(($('anchor').value||day(Date.now()))+'T12:00').getTime();
+const inRange=()=>{const p=$('period').value,k=pkey(anchorTs(),p);return allSales().filter(s=>pkey(s.ts,p)===k)};
+const saleProfit=s=>s.sub-s.disc-(s.incl==='1'?s.tax:0)-s.items.reduce((a,l)=>a+l.cost*l.qty,0);
+function renderSales(){const p=$('period').value,list=inRange(),ok=list.filter(s=>!s.void),sum=(a,f)=>r2(a.reduce((t,s)=>t+f(s),0));
+ $('anchor').classList.toggle('hide',p==='all');$('rtitle').textContent=plabel(pkey(anchorTs(),p),p);
+ $('stats').innerHTML=[['Sales',money(sum(ok,s=>s.total))],['Transactions',ok.length],['Gross profit (est.)',money(sum(ok,saleProfit))],['Cash',money(sum(ok.filter(s=>s.method==='Cash'),s=>s.total))],['Card + e-wallet',money(sum(ok.filter(s=>s.method!=='Cash'),s=>s.total))]].map(([a,b])=>`<div class="panel">${a}<b>${esc(b)}</b></div>`).join('');
+ $('stable').innerHTML=list.slice(0,300).map(s=>`<tr style="${s.void?'text-decoration:line-through;opacity:.6':''}"><td>${esc(s.no)}</td><td>${esc(new Date(s.ts).toLocaleString())}</td><td>${esc(s.method)}</td><td class="n">${s.items.length}</td><td class="n">${esc(money(s.total))}</td><td><button data-u="${esc(s.uid)}" data-a="view">Receipt</button> ${s.void?'':`<button class="bad" data-u="${esc(s.uid)}" data-a="void">Void</button>`}</td></tr>`).join('')||'<tr><td colspan="6">No sales in this period.</td></tr>';
+ const g={};allSales().filter(s=>!s.void).forEach(s=>(g[pkey(s.ts,p)]=g[pkey(s.ts,p)]||[]).push(s));
+ $('sumtitle').textContent={day:'Daily',week:'Weekly',month:'Monthly',year:'Yearly',all:'Overall'}[p]+' sales report';
+ $('summary').innerHTML=Object.keys(g).sort().reverse().map(k=>`<tr><td>${esc(plabel(k,p))}</td><td class="n">${g[k].length}</td><td class="n">${esc(money(sum(g[k],s=>s.total)))}</td><td class="n">${esc(money(sum(g[k],saleProfit)))}</td></tr>`).join('')||'<tr><td colspan="4">No sales yet.</td></tr>';
+ renderOther()}
+$('anchor').value=day(Date.now());$('period').onchange=$('anchor').onchange=renderSales;
+function ranking(){const p=$('operiod').value,k=pkey(Date.now(),p),m={};
+ P.forEach(x=>m[x.id]={name:x.name,unit:uo(x.unit),stock:r3(num(x.stock)),q:0,v:0,p:0});
+ allSales().filter(s=>!s.void&&pkey(s.ts,p)===k).forEach(s=>s.items.forEach(l=>{const x=m[l.id]||(m[l.id]={name:l.name+' (deleted)',unit:uo(l.unit),stock:'',q:0,v:0,p:0});x.q=r3(x.q+l.qty);x.v=r2(x.v+l.qty*l.price);x.p=r2(x.p+l.qty*(l.price-l.cost))}));
+ const [key,dir]=[$('osort').value[0],$('osort').value[1]];
+ return Object.values(m).sort((a,b)=>key==='n'?a.name.localeCompare(b.name):(dir==='-'?b[key]-a[key]:a[key]-b[key])||a.name.localeCompare(b.name))}
+const daysLeft=d=>Math.round((new Date(d+'T00:00')-new Date(day(Date.now())+'T00:00'))/864e5);
+const expiring=()=>P.filter(p=>p.exp&&daysLeft(p.exp)<=+$('within').value).sort((a,b)=>a.exp.localeCompare(b.exp));
+function renderOther(){$('rank').innerHTML=ranking().map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.unit)}</td><td class="n">${esc(x.q)}</td><td class="n">${esc(money(x.v))}</td><td class="n">${esc(money(x.p))}</td><td class="n">${esc(x.stock)}</td></tr>`).join('')||'<tr><td colspan="6">No products yet.</td></tr>';
+ $('expiring').innerHTML=expiring().map(p=>{const n=daysLeft(p.exp);return `<tr><td>${esc(p.barcode)}</td><td>${esc(p.name)}</td><td>${esc(uo(p.unit))}</td><td class="n">${esc(r3(num(p.stock)))}</td><td>${esc(p.exp)}</td><td class="${n<0?'bad-t':'low'}">${n<0?'Expired':n===0?'Today':n+' days'}</td></tr>`}).join('')||'<tr><td colspan="6">Nothing expiring in this range. Add dates in the Products tab.</td></tr>'}
+$('operiod').onchange=$('osort').onchange=$('within').onchange=renderOther;
+$('exportRank').onclick=()=>save('item-sales.csv',csv([['item','unit','quantity_sold','sales_amount','profit','stock'],...ranking().map(x=>[x.name,x.unit,x.q,x.v,x.p,x.stock])]));
+$('exportExp').onclick=()=>save('expiry.csv',csv([['barcode','item','unit','stock','expiration','days_left'],...expiring().map(p=>[p.barcode,p.name,uo(p.unit),p.stock,p.exp,daysLeft(p.exp)])]));
 $('stable').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=allSales().find(x=>x.uid===b.dataset.u);if(!s)return;if(b.dataset.a==='view')return receipt(s);
  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirm void';return}b.disabled=true;
  serial(async()=>{const d=await store.get('days',s.doc),x=d?.sales.find(y=>y.uid===s.uid);if(!x||x.void)return;x.void=true;await store.set('days',s.doc,d);await adjustStock(x.items,1)}).then(()=>toast('Sale voided, stock returned'),saveErr)};
 $('exportSales').onclick=()=>save('sales.csv',csv([['receipt','date','time','item','qty','unit','price','line_total','sale_discount','sale_total','payment','voided'],...inRange().flatMap(s=>s.items.map((l,i)=>[s.no,day(s.ts),new Date(s.ts).toLocaleTimeString(),l.name,l.qty,l.unit,l.price,r2(l.qty*l.price),i?'':s.disc,i?'':s.total,s.method,s.void?'yes':'']))]));
 
 /* settings and navigation */
-function fill(){$('storeName').textContent=S.name;const f=$('sform');if(!f.contains(document.activeElement))for(const k in DEF)f.elements[k].value=S[k]}
-$('sform').onsubmit=async e=>{e.preventDefault();if(!ready)return toast('Still loading your data');const o=Object.fromEntries(new FormData(e.target));o.vat=Math.max(num(o.vat),0);try{await serial(()=>store.set('settings','store',o));document.activeElement.blur();toast('Settings saved')}catch(x){saveErr(x)}};
+function fill(){$('storeName').textContent=S.name;const f=$('sform');if(!f.contains(document.activeElement))for(const k in DEF)if(f.elements[k])f.elements[k].value=S[k];appearance()}
+$('sform').onsubmit=async e=>{e.preventDefault();if(!ready)return toast('Still loading your data');const o=Object.fromEntries(new FormData(e.target));o.vat=Math.max(num(o.vat),0);try{await saveSet(o);document.activeElement.blur();toast('Settings saved')}catch(x){saveErr(x)}};
 $('nav').onclick=e=>{const v=e.target.dataset.v;if(!v)return;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===v));if(v==='sell')$('search').focus()};
 const all=()=>{fill();renderSell();renderCart();renderProducts();renderSales()};
+const saveSet=patch=>serial(async()=>store.set('settings','store',{...await store.get('settings','store'),...patch}));
+const lum=h=>{const n=parseInt(h.slice(1),16);return(.299*(n>>16)+.587*((n>>8)&255)+.114*(n&255))/255};
+const isHex=h=>/^#[0-9a-f]{6}$/i.test(h);
+function appearance(){const r=document.documentElement.style,set=(k,v)=>v?r.setProperty(k,v):r.removeProperty(k);
+ const bg=isHex(S.bg)?S.bg:'',dark=bg&&lum(bg)<.5,pal=!bg?{}:dark?{'--card':'#19201c','--ink':'#e8eee9','--mute':'#b3c0b7','--line':'#3a463f'}:{'--card':'#ffffff','--ink':'#17211b','--mute':'#55645a','--line':'#d5ddd2'};
+ ['--card','--ink','--mute','--line'].forEach(k=>set(k,pal[k]));set('--bg',bg);
+ const ac=isHex(S.accent)?S.accent:'';set('--accent',ac);set('--on',ac?(lum(ac)<.6?'#ffffff':'#101512'):'');
+ if(document.activeElement!==$('bg'))$('bg').value=bg||'#f3f5f1';if(document.activeElement!==$('accent'))$('accent').value=ac||'#17734a';
+ const logo=String(S.logo).startsWith('data:image/')?S.logo:'';$('logo').classList.toggle('hide',!logo);if(logo)$('logo').src=logo;
+ $('passinfo').textContent=S.pass?'A password is set.':'No password. The POS opens directly.';['oldbox','nopass','lockbtn'].forEach(i=>$(i).classList.toggle('hide',!S.pass))}
+const setLook=(patch,msg)=>{if(!ready)return toast('Still loading your data');saveSet(patch).then(()=>toast(msg),saveErr)};
+$('bg').onchange=()=>setLook({bg:$('bg').value},'Background saved');$('accent').onchange=()=>setLook({accent:$('accent').value},'Color saved');
+$('nocolor').onclick=()=>setLook({bg:'',accent:''},'Default colors restored');$('nologo').onclick=()=>setLook({logo:''},'Logo removed');
+$('logofile').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const img=await createImageBitmap(file);let size=240,data;
+  do{const k=Math.min(1,size/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);data=c.toDataURL('image/png');size=Math.round(size*.8)}while(data.length>30000&&size>30);
+  setLook({logo:data},'Logo saved')}catch{toast('That image could not be read. Try a PNG or JPG.')}};
+
+/* password: a screen lock. The hash is kept in the Settings sheet. */
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hashPass(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return salt+':'+hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256))}
+const checkPass=async pw=>await hashPass(pw,S.pass.split(':')[0])===S.pass;
+const unlocked=()=>{try{return sessionStorage.getItem('pos-open')}catch{return null}},remember=v=>{try{sessionStorage.setItem('pos-open',v)}catch{}};
+let locked=false;
+function setLock(on){locked=on;$('lock').classList.toggle('on',on);document.querySelector('header').inert=on;document.querySelector('main').inert=on;if(on){if(dlg.open&&!busy)dlg.close();$('lockpass').focus()}}
+const applyLock=()=>{const need=!!S.pass&&unlocked()!==S.pass;if(need!==locked)setLock(need)};
+$('lockform').onsubmit=async e=>{e.preventDefault();const ok=await checkPass($('lockpass').value);$('lockpass').value='';if(ok){remember(S.pass);setLock(false);$('search').focus()}else toast('Wrong password')};
+$('lockbtn').onclick=()=>{remember('');setLock(true)};
+$('passform').onsubmit=async e=>{e.preventDefault();if(!ready)return toast('Still loading your data');const a=$('newpass').value;
+ if(S.pass&&!await checkPass($('oldpass').value))return toast('Current password is wrong');if(a.length<4)return toast('Use at least 4 characters');if(a!==$('newpass2').value)return toast('The two passwords do not match');
+ const h=await hashPass(a,rid());remember(h);try{await saveSet({pass:h});e.target.reset();toast('Password saved')}catch(x){saveErr(x)}};
+$('nopass').onclick=async()=>{if(!await checkPass($('oldpass').value))return toast('Type the current password first');try{await saveSet({pass:''});$('passform').reset();toast('Password removed')}catch(x){saveErr(x)}};
+
+/* barcode scanners type like a keyboard: a fast burst of characters, then Enter or Tab */
+const findCode=c=>{const k=String(c).trim().toLowerCase();return k?P.find(p=>String(p.barcode||'').trim().toLowerCase()===k):null};
+const onTab=v=>$(v).classList.contains('on');
+function unknown(code){if(!ready)return;open(`<h3>Item not found</h3><p>${esc(code)}</p><div class="btns"><button data-close>Close</button><button class="pri" id="addnew">Add as new product</button></div>`);$('addnew').onclick=()=>edit(code)}
+function scan(code){if(onTab('sell')){const p=findCode(code);if(p){addItem(p);$('search').value='';renderSell()}else unknown(code)}
+ else if(onTab('products')){const p=findCode(code);if(p){$('pfind').value=p.barcode;renderProducts()}else edit(code)}}
+let buf='',last=0,field=null,before='';
+addEventListener('keydown',e=>{if(locked)return;const t=e.target,isNum=t.matches('#discount,#lines input'),typing=!isNum&&t.matches('input:not([type=file]):not([type=color]),textarea,select');
+ if(typing||dlg.open){buf='';return}
+ const now=performance.now();if(now-last>60)buf='';if(!buf){field=isNum?t:null;before=isNum?t.value:''}last=now;
+ if(e.key==='Enter'||e.key==='Tab'){if(buf.length>=4){e.preventDefault();e.stopPropagation();if(field){field.value=before;field.dispatchEvent(new Event('input',{bubbles:true}));field.blur()}scan(buf)}buf='';return}
+ if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){buf+=e.key;if(!isNum&&buf.length>1)e.preventDefault()}},true);
+$('search').addEventListener('keydown',e=>{if(e.key==='Tab'){const p=findCode(e.target.value);if(p){e.preventDefault();addItem(p);e.target.value='';renderSell()}}});
 /* keep the cart if the page has to reload to sign in again */
 addEventListener('pagehide',()=>{try{sessionStorage.setItem('pos-cart',JSON.stringify({cart,discount:$('discount').value}))}catch{}});
 try{const d=JSON.parse(sessionStorage.getItem('pos-cart'));if(d?.cart){cart=d.cart;$('discount').value=d.discount||''}}catch{}
@@ -244,8 +356,8 @@ async function start(){all();
  const token=async()=>{try{return(await app.acquireTokenSilent({scopes,account})).accessToken}catch(e){
   if(e instanceof msal.InteractionRequiredAuthError||e.errorCode==='monitor_window_timeout'){action('Please sign in again.','Sign in',()=>app.acquireTokenRedirect({scopes,account}))}throw e}};
  store=excelStore(token);
- store.sub('settings',l=>{S={...DEF,...l.find(x=>x.id==='store')};all()});
- store.sub('products',l=>{P=l.sort((a,b)=>a.name.localeCompare(b.name));renderSell();if(!document.activeElement?.closest('#ptable'))renderProducts()});
+ store.sub('settings',l=>{S={...DEF,...l.find(x=>x.id==='store')};all();applyLock()});
+ store.sub('products',l=>{P=l.sort((a,b)=>a.name.localeCompare(b.name));renderSell();renderProducts();renderOther()});
  store.sub('days',l=>{D=l;renderSales()});
  banner('Opening POS.xlsx from your OneDrive…');
  const refresh=()=>{if(document.hidden||busy)return;q=q.then(()=>store.load()).then(()=>{if(!ready){ready=true;renderSell()}banner('')},e=>{if(e.errorCode)return;banner(e.status?'OneDrive error '+e.status+'. Trying again…':e.message.startsWith('POS.xlsx')?e.message:'No connection to OneDrive. Sales cannot be saved until it returns.')})};
